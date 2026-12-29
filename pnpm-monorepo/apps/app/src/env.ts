@@ -51,6 +51,9 @@ const baseUrlSchema =
     ? z.url()
     : z._default(z.url(), "http://localhost:3000");
 
+/** The same minimum as in the API service */
+const apiServiceCredentialSchema = z.string().check(z.minLength(32));
+
 const isOriginUrl = (value: string) => {
   const { username, password, pathname, search, hash } = new URL(value);
   return !username && !password && pathname === "/" && !search && !hash;
@@ -175,6 +178,25 @@ export const env = createEnv({
      * container, http://localhost:9000/uploads).
      */
     S3_PUBLIC_URL: z.string(),
+    /**
+     * Address of the API service (apps/api), without a path. Each request
+     * carries the session token of the user.
+     */
+    API_URL:
+      process.env.NODE_ENV === "production"
+        ? internalUrlSchema
+        : z._default(internalUrlSchema, "http://localhost:5230"),
+    /**
+     * Shared secret with the API service. It identifies the app, see
+     * docs/development/setup-test-and-production.md
+     */
+    API_SERVICE_CREDENTIAL:
+      process.env.NODE_ENV === "production"
+        ? apiServiceCredentialSchema
+        : z._default(
+            apiServiceCredentialSchema,
+            "insecure-dev-api-service-credential",
+          ),
     /**
      * Shared secret with the wiki collab server (apps/collab). The wiki is
      * read-only if unset.

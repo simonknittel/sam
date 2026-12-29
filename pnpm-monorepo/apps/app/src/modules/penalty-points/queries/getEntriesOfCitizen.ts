@@ -1,6 +1,5 @@
 import {
-  getApplicationContext,
-  getRequestActor,
+  getRequestApiClient,
   throwApplicationErrorForPage,
 } from "@/modules/application";
 import { RecordStatus } from "@/modules/common/utils/statusFilter";
@@ -10,8 +9,9 @@ import {
   PenaltyEntryStatus,
   type PenaltyEntryOutput,
 } from "@sam-monorepo/api-contract";
-import { listPenaltyEntries } from "@sam-monorepo/application";
+import { listPenaltyEntriesRoute } from "@sam-monorepo/api-contract/routes";
 import { type Citizen } from "@sam-monorepo/database/client";
+import { CursorDirection } from "@sam-monorepo/domain";
 
 /** All pages: the tab of the citizen has no pagination */
 export const getEntriesOfCitizen = withTrace(
@@ -20,22 +20,24 @@ export const getEntriesOfCitizen = withTrace(
     citizenId: Citizen["id"],
     status: RecordStatus.Active | RecordStatus.All,
   ) => {
-    const context = getApplicationContext();
-    const actor = await getRequestActor();
+    const api = await getRequestApiClient();
 
     const entries: PenaltyEntryOutput[] = [];
     let cursor: string | undefined;
 
     try {
       do {
-        const page = await listPenaltyEntries(context, actor, {
-          status:
-            status === RecordStatus.Active
-              ? PenaltyEntryStatus.Active
-              : PenaltyEntryStatus.NotDeleted,
-          citizen_id: citizenId,
-          limit: MAXIMUM_PAGE_LIMIT,
-          cursor,
+        const page = await api.request(listPenaltyEntriesRoute, {
+          query: {
+            status:
+              status === RecordStatus.Active
+                ? PenaltyEntryStatus.Active
+                : PenaltyEntryStatus.NotDeleted,
+            citizen_id: citizenId,
+            limit: MAXIMUM_PAGE_LIMIT,
+            cursor,
+            direction: CursorDirection.Next,
+          },
         });
 
         entries.push(...page.entries);

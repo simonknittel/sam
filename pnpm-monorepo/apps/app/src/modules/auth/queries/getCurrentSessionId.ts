@@ -1,11 +1,10 @@
 import { getApplicationContext } from "@/modules/application";
-import { SESSION_TOKEN_COOKIE_NAMES } from "@/modules/auth/utils/sessionTokenCookie";
+import { getSessionToken } from "@/modules/auth/utils/getSessionToken";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   findSessionIdByToken,
   findSessionIdByTokenInputSchema,
 } from "@sam-monorepo/application";
-import { cookies } from "next/headers";
 import { cache } from "react";
 
 /**
@@ -14,11 +13,7 @@ import { cache } from "react";
  */
 export const getCurrentSessionId = cache(
   withTrace("getCurrentSessionId", async () => {
-    const cookieStore = await cookies();
-
-    const sessionToken = SESSION_TOKEN_COOKIE_NAMES.map(
-      (name) => cookieStore.get(name)?.value,
-    ).find(Boolean);
+    const sessionToken = await getSessionToken();
     if (!sessionToken) return null;
 
     // A cookie that no session token can match is no session

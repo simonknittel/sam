@@ -1,5 +1,6 @@
 export { ACCESS_ERROR_TEXTS } from "./accessErrorTexts";
 export { ActionRefresh, createUseCaseAction } from "./createUseCaseAction";
+export { getApiClient, getRequestApiClient } from "./getApiClient";
 export {
   getApplicationContext,
   getApplicationUrls,
@@ -14,3 +15,4 @@ export {
 export { mapApplicationErrorToRouteResponse } from "./mapApplicationErrorToRouteResponse";
 export { throwApplicationErrorForPage } from "./throwApplicationErrorForPage";
 export { toActor } from "./toActor";
+export { withKnownCursor } from "./withKnownCursor";

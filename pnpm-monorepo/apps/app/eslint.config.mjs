@@ -40,6 +40,29 @@ const sharedRestrictedImports = [
 const useCasesOnlyMessage =
   "Use a use case of @sam-monorepo/application. Only src/modules/application and src/modules/auth/server use Prisma.";
 
+/**
+ * The modules whose use cases run in the API service. They call it with
+ * `getRequestApiClient()` or with `apiRequest` of `createUseCaseAction()`.
+ */
+const apiServiceModules = [
+  "src/modules/penalty-points/**",
+  "src/modules/tasks/queries/getMyAssignedTasks.ts",
+];
+
+const useCaseOnlyDatabaseImports = [
+  {
+    name: "@sam-monorepo/database",
+    importNames: ["prisma", "PrismaClient"],
+    message: useCasesOnlyMessage,
+  },
+  {
+    name: "@sam-monorepo/database/client",
+    importNames: ["PrismaClient"],
+    message: useCasesOnlyMessage,
+  },
+  { name: "@prisma/client", message: useCasesOnlyMessage },
+];
+
 const eslintConfig = defineConfig([
   ...nextCoreWebVitals,
   ...tseslint.configs.recommendedTypeChecked,
@@ -115,17 +138,24 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         ...sharedRestrictedImports,
+        ...useCaseOnlyDatabaseImports,
+      ],
+    },
+  },
+
+  {
+    name: "api-service-only",
+    files: apiServiceModules,
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        ...sharedRestrictedImports,
+        ...useCaseOnlyDatabaseImports,
         {
-          name: "@sam-monorepo/database",
-          importNames: ["prisma", "PrismaClient"],
-          message: useCasesOnlyMessage,
+          name: "@sam-monorepo/application",
+          message:
+            "The use cases of this module run in the API service. Use the routes of @sam-monorepo/api-contract/routes.",
         },
-        {
-          name: "@sam-monorepo/database/client",
-          importNames: ["PrismaClient"],
-          message: useCasesOnlyMessage,
-        },
-        { name: "@prisma/client", message: useCasesOnlyMessage },
       ],
     },
   },

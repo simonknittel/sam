@@ -5,12 +5,13 @@ import {
   createPenaltyEntryInputSchema,
   PenaltyEntryErrorMessage,
 } from "@sam-monorepo/api-contract";
-import { createPenaltyEntry as createPenaltyEntryUseCase } from "@sam-monorepo/application";
+import { createPenaltyEntryRoute } from "@sam-monorepo/api-contract/routes";
 
 export const createPenaltyEntry = createUseCaseAction({
   name: "createPenaltyEntry",
   schema: createPenaltyEntryInputSchema,
-  useCase: createPenaltyEntryUseCase,
+  apiRequest: (api, input) =>
+    api.request(createPenaltyEntryRoute, { body: input }),
   parseFormData: (formData) => ({
     citizen_id: formData.get("citizenId"),
     points: Number(formData.get("points")),

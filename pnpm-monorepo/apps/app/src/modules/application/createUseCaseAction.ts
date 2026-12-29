@@ -4,10 +4,12 @@ import {
   type ActionSuccess,
   type Translations,
 } from "@/modules/actions/utils/createAction";
+import type { ApiClient } from "@sam-monorepo/api-contract/client";
 import type { Actor, ApplicationContext } from "@sam-monorepo/application";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
+import { getApiClient } from "./getApiClient";
 import { getApplicationContext } from "./getApplicationContext";
 import {
   mapApplicationErrorToActionResponse,
@@ -26,11 +28,6 @@ interface UseCaseActionOptions<Schema extends z.ZodTypeAny, Output> {
   /** The name of the action in the traces and in the logs */
   readonly name: string;
   readonly schema?: Schema;
-  readonly useCase: (
-    context: ApplicationContext,
-    actor: Actor,
-    input: z.output<Schema>,
-  ) => Promise<Output>;
   /** See `createAuthenticatedAction()` */
   readonly parseFormData?: (formData: FormData) => unknown;
   /** `ActionGate.Clearance` by default */
@@ -39,6 +36,24 @@ interface UseCaseActionOptions<Schema extends z.ZodTypeAny, Output> {
     ApplicationErrorTexts | ((t: Translations) => ApplicationErrorTexts);
   readonly refresh?: ActionRefresh | ((output: Output) => boolean);
 }
+
+type UseCaseActionCall<Schema extends z.ZodTypeAny, Output> =
+  | {
+      readonly useCase: (
+        context: ApplicationContext,
+        actor: Actor,
+        input: z.output<Schema>,
+      ) => Promise<Output>;
+      readonly apiRequest?: never;
+    }
+  | {
+      /** For a module whose use cases run in the API service */
+      readonly apiRequest: (
+        api: ApiClient,
+        input: z.output<Schema>,
+      ) => Promise<Output>;
+      readonly useCase?: never;
+    };
 
 type UseCaseActionResult<Output, Fields> =
   | {
@@ -60,7 +75,9 @@ type UseCaseActionDefinition<
   Schema extends z.ZodTypeAny,
   Output,
   Fields,
-> = UseCaseActionOptions<Schema, Output> & UseCaseActionResult<Output, Fields>;
+> = UseCaseActionOptions<Schema, Output> &
+  UseCaseActionCall<Schema, Output> &
+  UseCaseActionResult<Output, Fields>;
 
 const shouldRefresh = <Output>(
   option: UseCaseActionOptions<z.ZodTypeAny, Output>["refresh"],
@@ -88,11 +105,13 @@ export const createUseCaseAction = <
     async (formData, authentication, data, t) => {
       let output: Output;
       try {
-        output = await definition.useCase(
-          getApplicationContext(),
-          await toActor(authentication.session),
-          data,
-        );
+        output = definition.apiRequest
+          ? await definition.apiRequest(getApiClient(), data)
+          : await definition.useCase(
+              getApplicationContext(),
+              await toActor(authentication.session),
+              data,
+            );
       } catch (error) {
         return mapApplicationErrorToActionResponse(error, {
           formData,
