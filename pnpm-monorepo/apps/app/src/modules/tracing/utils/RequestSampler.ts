@@ -34,6 +34,7 @@ const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
   "gameTelemetryInspector.readFieldHistory",
   "logAnalyzer.listSharingOwners",
   "logAnalyzer.renewWatchLease",
+  "remoteControlProgram.getDesktopCompanionSignIns",
   "remoteControlProgram.getSharingPopover",
   "remoteControlProgram.listOwnRuntimes",
   "remoteControlProgram.readOwnLatestRawFrame",

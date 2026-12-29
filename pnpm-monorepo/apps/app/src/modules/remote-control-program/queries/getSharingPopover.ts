@@ -2,10 +2,8 @@ import "server-only";
 
 import { getUnleashFlagForUser } from "@/modules/common/utils/getUnleashFlag";
 import { UNLEASH_FLAG } from "@/modules/common/utils/UNLEASH_FLAG";
-import type { DesktopCompanionSignIn } from "@sam-monorepo/api-contract";
 import {
   canSeeAnyRole,
-  listOwnDesktopCompanionSignIns,
   listOwnShareGrants,
   MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
   requireRemoteControlProgramUse,
@@ -29,8 +27,6 @@ export interface SharingPopover {
    * events, which needs `event;read` (see `listShareableEvents()`)
    */
   readonly canChooseEvent: boolean;
-  /** The newest first, each with its online state */
-  readonly desktopCompanionSignIns: DesktopCompanionSignIn[];
   /**
    * The flag of the soft launch, for the user of the request: the sub-tab of
    * the desktop companion offers its download only to these users
@@ -39,7 +35,8 @@ export interface SharingPopover {
 }
 
 /**
- * The reads of the sharing popover for the owner (the actor)
+ * The reads of the sharing popover for the owner (the actor), without the
+ * sign-ins of the desktop companion (see `getDesktopCompanionSignIns()`)
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
@@ -48,22 +45,19 @@ export const getSharingPopover = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<SharingPopover> => {
-  // The two lists need only a citizen
+  // The list needs only a citizen
   requireRemoteControlProgramUse(actor);
 
-  const [{ grants }, { signIns }, canDownloadDesktopCompanion] =
-    await Promise.all([
-      listOwnShareGrants(context, actor),
-      listOwnDesktopCompanionSignIns(context, actor),
-      getUnleashFlagForUser(
-        UNLEASH_FLAG.EnableDesktopCompanionDownload,
-        actor.userId,
-      ),
-    ]);
+  const [{ grants }, canDownloadDesktopCompanion] = await Promise.all([
+    listOwnShareGrants(context, actor),
+    getUnleashFlagForUser(
+      UNLEASH_FLAG.EnableDesktopCompanionDownload,
+      actor.userId,
+    ),
+  ]);
 
   return {
     grants,
-    desktopCompanionSignIns: signIns,
     canDownloadDesktopCompanion,
     maximumActiveGrantCount: MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
     canChooseCitizen: actor.authorize("citizen", "read"),

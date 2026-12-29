@@ -10,18 +10,29 @@ import { useIsRemoteControlProgramAvailable } from "../../runtime/useBrowserRunt
  */
 const READ_INTERVAL_MILLISECONDS = 5_000;
 
+const useQueryOptions = () => ({
+  enabled: useIsRemoteControlProgramAvailable(),
+  refetchInterval: READ_INTERVAL_MILLISECONDS,
+  // The popover shows the error at once, with a button to try again
+  retry: false,
+});
+
 /**
  * Only the content of the open popover reads the data. It mounts at each
  * open, and the data is stale at once, thus each open fetches it again. The
  * actions of the popover refresh no page (see `useSharingPopoverAction()`).
  */
 export const useSharingPopoverQuery = () =>
-  api.remoteControlProgram.getSharingPopover.useQuery(undefined, {
-    enabled: useIsRemoteControlProgramAvailable(),
-    refetchInterval: READ_INTERVAL_MILLISECONDS,
-    // The popover shows the error at once, with a button to try again
-    retry: false,
-  });
+  api.remoteControlProgram.getSharingPopover.useQuery(
+    undefined,
+    useQueryOptions(),
+  );
+
+export const useDesktopCompanionSignInsQuery = () =>
+  api.remoteControlProgram.getDesktopCompanionSignIns.useQuery(
+    undefined,
+    useQueryOptions(),
+  );
 
 /**
  * Wraps a server action of the sharing popover: after the action, also
@@ -35,6 +46,7 @@ export const useSharingPopoverAction = <Response extends ActionResponse>(
   return async (formData: FormData) => {
     const response = await action(formData);
     void utils.remoteControlProgram.getSharingPopover.invalidate();
+    void utils.remoteControlProgram.getDesktopCompanionSignIns.invalidate();
     return response;
   };
 };
