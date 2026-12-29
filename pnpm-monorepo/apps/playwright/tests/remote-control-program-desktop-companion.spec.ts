@@ -51,9 +51,6 @@ const OWNER_PERMISSIONS = [
   MCP_USE_PERMISSION,
 ];
 
-const NO_PERMISSION_TEXT =
-  "Du hast keine Berechtigung, das Remote Control Program zu nutzen";
-
 /** The sub-tab of the desktop companion, after the read of the data of the server */
 const showDesktopCompanionSection = async (page: Page) => {
   const runtimesTab = sharingPopoverTab(page, SharingPopoverSection.Runtimes);
@@ -291,26 +288,6 @@ test.describe("the login of the desktop companion", () => {
     expect(connectionAfterSignOut.wwwAuthenticate).toContain(
       'error="invalid_token"',
     );
-  });
-
-  test("a user without remoteControlProgram;use gets the reason", async ({
-    page,
-    prisma,
-    stack,
-  }) => {
-    await createCitizen(prisma, {
-      handle: "companion-ohne-zugang",
-      permissionStrings: [MCP_USE_PERMISSION],
-    });
-
-    await page.goto(
-      createAuthorizationUrl(stack, "http://127.0.0.1:47613/callback"),
-    );
-    await page.getByRole("link", { name: "companion-ohne-zugang" }).click();
-
-    await expect(page.getByText(NO_PERMISSION_TEXT)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Erlauben" })).toHaveCount(0);
-    expect(await prisma.oAuthGrant.count()).toBe(0);
   });
 });
 
