@@ -242,6 +242,20 @@ export const createProvider = ({
   provider.on("server_error", (_ctx, error) => {
     context.log.error("The OAuth library failed", { error });
   });
+  const logRefusal = (
+    { oidc }: ProviderContext,
+    error: errors.OIDCProviderError,
+  ) => {
+    context.log.info("Refused an OAuth request", {
+      route: oidc.route,
+      clientId: oidc.client?.clientId,
+      errorCode: error.error,
+      description: error.error_description,
+      detail: error.error_detail,
+    });
+  };
+  provider.on("authorization.error", logRefusal);
+  provider.on("grant.error", logRefusal);
 
   return provider;
 };

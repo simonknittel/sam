@@ -1,5 +1,6 @@
 import { FastifyOtelInstrumentation } from "@fastify/otel";
-import { diag, DiagLogLevel } from "@opentelemetry/api";
+import { context, diag, DiagLogLevel } from "@opentelemetry/api";
+import { suppressTracing } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
@@ -13,6 +14,13 @@ export interface Telemetry {
   /** Sends the waiting spans, and then stops the SDK */
   readonly shutdown: () => Promise<void>;
 }
+
+/**
+ * For the health check: it has no caller, thus its database query would make
+ * a trace of its own each time
+ */
+export const withoutTraces = <Result>(work: () => Result) =>
+  context.with(suppressTracing(context.active()), work);
 
 /**
  * Starts the OpenTelemetry SDK, only when `OTEL_EXPORTER_OTLP_ENDPOINT` is
