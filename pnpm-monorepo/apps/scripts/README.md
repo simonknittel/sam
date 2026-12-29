@@ -1,6 +1,6 @@
 # Scripts
 
-This app contains one-time database migration scripts, game-data import scripts, content-generation scripts and the script that fills the local search index.
+The scripts for one-time migrations, the import of game data, the generation of content and the local search index.
 
 ## Usage
 
@@ -13,7 +13,7 @@ DATABASE_URL="postgresql://postgres:admin@localhost:5432/db" pnpm exec tsx src/m
 
 ## Game data import
 
-The scripts in `src/game_data/` import the crafting blueprints and their items that you extracted from the Star Citizen game files. See [docs/development/game-files-data-extraction.md](../../../docs/development/game-files-data-extraction.md) for the full extraction and import procedure.
+The scripts in `src/game_data/` import the crafting blueprints and their items. See [Extract data from the game files](../../../docs/development/game-files-data-extraction.md).
 
 ## Wiki demo page
 
