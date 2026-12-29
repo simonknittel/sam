@@ -5,10 +5,9 @@ import {
   isCatalogPermissionString,
   type PermissionSet,
 } from "@sam-monorepo/domain";
-import type { StaticImageData } from "next/image";
 import { parse as parseYaml } from "yaml";
 import * as z from "zod";
-import type { ChangelogEntry } from "../types";
+import type { ChangelogEntry } from "./types.js";
 
 /** For example `./2026-12-06-task-completions.md` */
 const FILE_PATH_PATTERN = /^\.\/(?<fileKey>[^/]+)\.md$/;
@@ -74,14 +73,14 @@ const parseHeader = (header: string) => {
   return parsedHeader.data;
 };
 
-const findImages = (
+const findImages = <Image>(
   markdown: string,
-  assets: Readonly<Record<string, StaticImageData>>,
+  assets: Readonly<Record<string, Image>>,
 ) => {
   const paths = new Set(
     Array.from(
       markdown.matchAll(ASSET_ADDRESS_PATTERN),
-      (match) => match.groups!.path,
+      (match) => match.groups!.path!,
     ),
   );
 
@@ -94,11 +93,11 @@ const findImages = (
   });
 };
 
-const parseEntry = (
+const parseEntry = <Image>(
   filePath: string,
   content: string,
-  assets: Readonly<Record<string, StaticImageData>>,
-): ChangelogEntry => {
+  assets: Readonly<Record<string, Image>>,
+): ChangelogEntry<Image> => {
   const fileKey = FILE_PATH_PATTERN.exec(filePath)?.groups?.fileKey;
   if (!fileKey)
     throw new ChangelogEntryError(
@@ -142,7 +141,10 @@ const parseEntry = (
   };
 };
 
-const compareEntries = (first: ChangelogEntry, second: ChangelogEntry) =>
+const compareEntries = (
+  first: ChangelogEntry<unknown>,
+  second: ChangelogEntry<unknown>,
+) =>
   second.date.localeCompare(first.date, "en") ||
   first.key.localeCompare(second.key, "en");
 
@@ -154,11 +156,11 @@ const compareEntries = (first: ChangelogEntry, second: ChangelogEntry) =>
  * to `entries/`
  * @param assets The images in `assets/`, by their path relative to `entries/`
  */
-export const parseChangelogEntries = (
+export const parseChangelogEntries = <Image>(
   entryFiles: Readonly<Record<string, string>>,
-  assets: Readonly<Record<string, StaticImageData>>,
-): readonly ChangelogEntry[] => {
-  const entries: ChangelogEntry[] = [];
+  assets: Readonly<Record<string, Image>>,
+): readonly ChangelogEntry<Image>[] => {
+  const entries: ChangelogEntry<Image>[] = [];
   const problems: string[] = [];
 
   for (const [filePath, content] of Object.entries(entryFiles)) {

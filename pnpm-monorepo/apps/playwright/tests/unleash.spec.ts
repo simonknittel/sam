@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 import { createCitizen } from "../fixtures/factories";
 import {
   appendLogLines,
@@ -208,7 +209,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
    */
   try {
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );
@@ -238,7 +239,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
       .toEqual([lineBefore]);
 
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       true,
       stackFlagScope,
     );
@@ -254,7 +255,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
     });
 
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );
@@ -269,7 +270,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
     await expectUploadedLines(prisma, owner, [lineBefore, lineAfter]);
   } finally {
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );

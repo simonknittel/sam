@@ -5,7 +5,7 @@ import {
 } from "../logAnalyzer/logAnalyzerEntries.js";
 
 /**
- * The catalog of the Remote Control Program: the Unleash flag, the
+ * The catalog of the Remote Control Program: the
  * capabilities, the connectors, the runtime kinds and the limits of the relay.
  * The runtimes, the relay service and the consumers share it (see
  * `docs/architecture/remote-control-program/README.md#capabilities`).
@@ -13,28 +13,6 @@ import {
  * A released version of a capability does not change (principle 10). To
  * change a capability, add a new version.
  */
-
-/**
- * The Unleash flag of the Remote Control Program (see "Switches" of the
- * concept). It is a kill switch: when the flag is on, the full Remote Control
- * Program is off. The connectors and the capabilities have no flags of their
- * own. Without a value of the flag (no Unleash in the stack, or Unleash is
- * not available), the program stays on. The flag `DisableMcpServer` of the
- * app works the same way. The flag is a switch of the organization: the app
- * and the relay service read it without the context of a user, thus a
- * strategy can only select an app name (for example the app of one
- * Playwright worker).
- *
- * The flag is also in the flag list of the Unleash bootstrap in
- * `compose.yml` and in `UNLEASH_FLAG` of `apps/playwright/fixtures/unleash.ts`.
- */
-export enum RemoteControlProgramUnleashFlag {
-  /**
-   * The relay refuses and closes the connections of the runtimes, and the
-   * consumers read no data
-   */
-  DisableRemoteControlProgram = "DisableRemoteControlProgram",
-}
 
 /**
  * All capability ids, also the deprecated ids (see

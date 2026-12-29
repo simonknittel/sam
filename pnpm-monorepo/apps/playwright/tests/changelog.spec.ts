@@ -9,10 +9,10 @@ import {
   sharingPopoverSection,
 } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
-import { appDirectory } from "../setup/stack";
+import { monorepoRoot } from "../setup/stack";
 
 /**
- * The entries come from the source (`changelog/entries/`), so the cases below
+ * The entries come from the source (`packages/changelog/entries/`), so the cases below
  * compare counts instead of naming single entries.
  */
 const newEntryIndicators = (page: Page) => page.locator("[data-new-badge]");
@@ -34,9 +34,8 @@ const BEFORE_THE_FIRST_ENTRY = new Date("2020-01-01T00:00:00.000Z");
 const openChangelog = (page: Page) => page.goto("/app/changelog/2026-q3");
 
 const ENTRIES_DIRECTORY = path.join(
-  appDirectory,
-  "src",
-  "modules",
+  monorepoRoot,
+  "packages",
   "changelog",
   "entries",
 );

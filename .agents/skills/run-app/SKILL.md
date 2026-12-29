@@ -199,7 +199,8 @@ curl -s -X POST -H "Authorization: *:*.unleash-insecure-admin-token" \
   "http://localhost:$UNLEASH_PORT/api/admin/projects/default/features/<flag>/environments/development/on"   # or .../off
 ```
 
-The flag names come from the `UNLEASH_FLAG` enum of the app, and the
+The flag names come from the `UNLEASH_FLAG` enum of the app and the
+`KillSwitchUnleashFlag` enum of `domain`, and the
 bootstrap creates all of them in advance. Thus a 404 means a typo or a fully
 new flag (create it first with `POST .../features` and body
 `{"name":"<flag>"}`). The app caches flag definitions for up to ~30 s — wait

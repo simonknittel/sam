@@ -2,7 +2,7 @@ import { env } from "@/env";
 import { authenticate } from "@/modules/auth/server";
 import { log } from "@/modules/logging";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
-import type { RemoteControlProgramUnleashFlag } from "@sam-monorepo/domain";
+import type { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 import { evaluateFlags, flagsClient, getDefinitions } from "@unleash/nextjs";
 import { unstable_cache } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -42,7 +42,7 @@ const getCachedDefinitions = unstable_cache(
  * `evaluateFlags()` adds the app name to the context.
  */
 const evaluateUnleashFlag = async (
-  name: UNLEASH_FLAG | RemoteControlProgramUnleashFlag,
+  name: UNLEASH_FLAG | KillSwitchUnleashFlag,
   getUserId: () => Promise<string | undefined>,
 ) => {
   try {
@@ -73,11 +73,13 @@ const evaluateUnleashFlag = async (
 
 /** Evaluates the flag with the user of the request, when there is one */
 export const getUnleashFlag = cache(
-  withTrace("getUnleashFlag", async (name: UNLEASH_FLAG) =>
-    evaluateUnleashFlag(name, async () => {
-      const authentication = await authenticate();
-      return authentication ? authentication.session.user.id : undefined;
-    }),
+  withTrace(
+    "getUnleashFlag",
+    async (name: UNLEASH_FLAG | KillSwitchUnleashFlag) =>
+      evaluateUnleashFlag(name, async () => {
+        const authentication = await authenticate();
+        return authentication ? authentication.session.user.id : undefined;
+      }),
   ),
 );
 
@@ -102,7 +104,7 @@ export const getUnleashFlagForUser = cache(
 export const getRemoteControlProgramUnleashFlag = cache(
   withTrace(
     "getRemoteControlProgramUnleashFlag",
-    async (name: RemoteControlProgramUnleashFlag) =>
+    async (name: KillSwitchUnleashFlag) =>
       evaluateUnleashFlag(name, () => Promise.resolve(undefined)),
   ),
 );

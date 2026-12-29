@@ -18,6 +18,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/relay/package.json apps/relay/
 COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/application/package.json packages/application/
+COPY packages/changelog/package.json packages/changelog/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
 COPY packages/infrastructure/package.json packages/infrastructure/
@@ -27,6 +28,7 @@ RUN pnpm install --frozen-lockfile --filter "@sam-monorepo/relay..." --ignore-sc
 COPY tsconfig.base.json ./
 COPY packages/api-contract packages/api-contract
 COPY packages/application packages/application
+COPY packages/changelog packages/changelog
 COPY packages/database packages/database
 COPY packages/domain packages/domain
 COPY packages/infrastructure packages/infrastructure

@@ -25,12 +25,13 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 | Package | Layer | Content | Depends on |
 | - | - | - | - |
 | `database` | infrastructure | The Prisma schema, the migrations and the generated client | — |
+| `changelog` | infrastructure | The [changelog entries](../development/code-conventions.md#changelog-entries) with their images, and their parser. In an entry point of its own (`/node`): the reader of the files. | `domain` |
 | `domain` | domain | The rules and helpers that more than one host uses, with one folder in `src/` for each feature | `database` (types) |
 | `emails` | domain | The email templates | — |
 | `wiki-editor` | domain | The Tiptap schema of the wiki content, text extraction, the Markdown renderer and parser | — |
 | `api-contract` | interface adapter | The Zod schemas of the inputs and outputs, the messages and the typed errors. In entry points of their own: the routes of the API service (`/routes`) and their client (`/client`). It also runs in the browser, thus it has no Prisma client. | `domain` |
 | `application` | use cases | The use cases, the actor, and the application context with its ports (see the [package README](../../pnpm-monorepo/packages/application/README.md)) | `api-contract` (without the routes and the client), `database`, `domain`, `wiki-editor`. Never `infrastructure` or `mcp`. |
-| `infrastructure` | infrastructure | The shared implementations of the ports of `application` (see the [package README](../../pnpm-monorepo/packages/infrastructure/README.md)) | `application` (the port types), `domain` (types and the names of the realtime channels), `wiki-editor` (the types of the collab tokens), `database`, the clients of the external services |
+| `infrastructure` | infrastructure | The shared implementations of the ports of `application` (see the [package README](../../pnpm-monorepo/packages/infrastructure/README.md)) | `application` (the port types), `changelog`, `domain` (types and the names of the realtime channels), `wiki-editor` (the types of the collab tokens), `database`, the clients of the external services |
 | `mcp` | interface adapter | The [MCP server](./mcp-server.md): the tools, the skills, the request handler and the files for AI agents | `api-contract`, `application`, `domain`, `database` |
 | `remote-control-program-runtime` | interface adapter | The core of the [browser runtime](./remote-control-program/README.md#browser-runtime) of the Remote Control Program. No `next` and no `react`. | `domain` |
 
@@ -122,6 +123,7 @@ flowchart TB
   subgraph infrastructure [Infrastructure]
     infrastructurePackage["packages/infrastructure (adapters)"]
     database["packages/database (Prisma)"]
+    changelog["packages/changelog"]
   end
 
   app --> nextAdapters
@@ -145,6 +147,9 @@ flowchart TB
   infrastructurePackage -. port types .-> application
   infrastructurePackage -. types .-> domainPackages
   infrastructurePackage --> database
+  infrastructurePackage --> changelog
+  app --> changelog
+  changelog --> domainPackages
   application --> domainPackages
   application --> database
   runtime --> domainPackages
@@ -160,7 +165,7 @@ Each package except `database` and `emails` (they have no test runner) has the t
 - **Domain** (`domain`, `emails`, `wiki-editor`): the rules, without other I/O than the database. The packages create no database client and read no environment. A function that reads or writes the database takes the client or the transaction of its caller, for example a row lock or a transaction step. Prisma types and selects are permitted. `wiki-editor` is a separate package, because inside `domain` it would pull Tiptap into the Lambda functions. `emails` is a separate package, because email templates are presentation, not rules.
 - **Use cases** (`application`): `(context, actor, input) => output`, with the context and its ports as the [package README](../../pnpm-monorepo/packages/application/README.md) describes them. The use cases check the permissions, thus a new host cannot forget a check. The schemas of their inputs and outputs are in `api-contract` for the modules of the API service, and next to the use case for the others. The use cases call Prisma directly; there are no repository ports. This is the one intentional break of the dependency rule.
 - **Adapters**: the server actions and tRPC procedures of the Next.js app, the routes of the API service, the MCP tools and request handler, the Lambda handlers, the WebSocket server and the internal endpoints of the relay service. They parse the transport-specific input, call the use cases and map the typed errors. The browser runtime (`remote-control-program-runtime`) is an adapter that calls no use case: it sends the data of the game to the relay service.
-- **Infrastructure** (`database`, `infrastructure`): the Prisma schema and client, and the shared implementations of the ports. Each host composes the implementations in its composition root.
+- **Infrastructure** (`database`, `changelog`, `infrastructure`): the Prisma schema and client, the changelog entries, and the shared implementations of the ports. Each host composes the implementations in its composition root.
 - **Hosts**: the deployables. Each host has one composition root and its own tracer. The API service and the relay service share the logger, the start and the controlled stop (`createJsonLogger()` and `hosting/` of `infrastructure`).
 
 The names of Clean Architecture and their locations in the code:

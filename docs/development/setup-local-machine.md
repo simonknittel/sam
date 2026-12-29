@@ -90,7 +90,7 @@ The hits by meaning are off locally, because their language model needs 2.3 GB o
 
 ### Feature flags (Unleash)
 
-The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_*` defaults from `.env.example`. `docker compose up` creates all flags of the `UNLEASH_FLAG` enum, disabled. Toggle them at <http://localhost:4242> (`admin` / `unleash4all`). Without the `UNLEASH_*` variables, all flags are disabled.
+The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_*` defaults from `.env.example`. `docker compose up` creates all flags of the `UNLEASH_FLAG` and `KillSwitchUnleashFlag` enums, disabled. Toggle them at <http://localhost:4242> (`admin` / `unleash4all`). Without the `UNLEASH_*` variables, all flags are disabled.
 
 ### Tracing and logs (OpenTelemetry)
 
