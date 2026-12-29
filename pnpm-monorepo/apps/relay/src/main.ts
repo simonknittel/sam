@@ -1,4 +1,4 @@
-import type { Logger } from "@sam-monorepo/application";
+import { stopOnSignal, type HostProcess } from "@sam-monorepo/infrastructure";
 import { createRelayApplicationContext } from "./applicationContext.js";
 import { createFeedEntryDelivery } from "./delivery/index.js";
 import type { RelayEnvironment } from "./env.js";
@@ -22,16 +22,9 @@ const BYTES_PER_KILOBYTE = 1_024;
  */
 const UNLEASH_READY_TIMEOUT_MILLISECONDS = 10_000;
 
-/**
- * Below the 10 seconds of `docker stop` before it kills the process. Thus
- * the process exits itself, also when a step of the controlled close does
- * not end.
- */
-const SHUTDOWN_TIMEOUT_MILLISECONDS = 9_000;
-
 interface RelayServiceOptions {
   readonly environment: RelayEnvironment;
-  readonly log: Logger;
+  readonly host: HostProcess;
   /** Started before this module loads (see `index.ts`) */
   readonly telemetry: Telemetry;
 }
@@ -39,9 +32,10 @@ interface RelayServiceOptions {
 /** Composes the relay service, starts it, and stops it at `SIGTERM` and `SIGINT` */
 export const runRelayService = async ({
   environment,
-  log,
+  host,
   telemetry,
 }: RelayServiceOptions) => {
+  const { log } = host;
   const {
     UNLEASH_SERVER_API_URL: unleashUrl,
     UNLEASH_SERVER_API_TOKEN: unleashToken,
@@ -93,29 +87,10 @@ export const runRelayService = async ({
   const port = await server.listen(environment.PORT);
   log.info("The relay service listens", { port });
 
-  let isStopping = false;
-  const stop = async (signal: NodeJS.Signals) => {
-    if (isStopping) return;
-    isStopping = true;
-    log.info("The relay service stops", { signal });
-    setTimeout(() => {
-      log.error("The controlled close of the relay service took too long");
-      process.exit(1);
-    }, SHUTDOWN_TIMEOUT_MILLISECONDS).unref();
-
-    try {
-      await server.close();
-      programSwitch.close();
-      await telemetry.shutdown();
-      await disconnectDatabase();
-      log.info("The relay service stopped");
-      process.exit(0);
-    } catch (error) {
-      log.error("The controlled close of the relay service failed", { error });
-      process.exit(1);
-    }
-  };
-
-  process.once("SIGTERM", (signal) => void stop(signal));
-  process.once("SIGINT", (signal) => void stop(signal));
+  stopOnSignal(host, async () => {
+    await server.close();
+    programSwitch.close();
+    await telemetry.shutdown();
+    await disconnectDatabase();
+  });
 };

@@ -11,8 +11,6 @@ export {
   createCollabClient,
   type CollabClientOptions,
 } from "./collab/createCollabClient.js";
-export { isDatabaseAvailable } from "./database/isDatabaseAvailable.js";
-export { resolveWithin } from "./database/resolveWithin.js";
 export {
   createDiscordGateway,
   type DiscordGatewayOptions,
@@ -32,6 +30,14 @@ export {
   type EventBridgeEmitterOptions,
   type EventBridgeEntry,
 } from "./eventbridge/createEventBridgeEmitter.js";
+export {
+  exitOnUnhandledErrors,
+  readEnvironmentOrExit,
+  stopOnSignal,
+  type HostProcess,
+} from "./hosting/hostProcess.js";
+export { isDatabaseAvailable } from "./hosting/isDatabaseAvailable.js";
+export { resolveWithin } from "./hosting/resolveWithin.js";
 export { createJsonLogger, describeError } from "./logging/createJsonLogger.js";
 export {
   createEventBridgeNotificationTrigger,
