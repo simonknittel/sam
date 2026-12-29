@@ -106,23 +106,35 @@ const McpToolRow = ({
 
   return (
     <li className="flex items-center gap-4 py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <div className={clsx("min-w-0", { "opacity-50": !isGroupEnabled })}>
-          <h4 className="font-bold">{tool.title}</h4>
-          <code className="font-mono text-xs break-all text-neutral-500">
-            {tool.name}
-          </code>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-1">
+          <h4 className={clsx("font-bold", { "opacity-50": !isGroupEnabled })}>
+            {tool.title}
+          </h4>
+
+          <PopoverBaseUI
+            title={`Beschreibung: ${tool.title}`}
+            triggerTitle={`Beschreibung: ${tool.title}`}
+            triggerRender={<Button2 variant={Button2Variant.IconOnly} />}
+            // The button is higher than the line of the title
+            triggerClassName="-my-1 flex-none"
+            trigger={<FaInfoCircle />}
+            childrenClassName="max-w-80 text-sm"
+          >
+            {tool.description}
+          </PopoverBaseUI>
         </div>
 
-        <PopoverBaseUI
-          title={`Beschreibung: ${tool.title}`}
-          triggerTitle={`Beschreibung: ${tool.title}`}
-          triggerRender={<Button2 variant={Button2Variant.IconOnly} />}
-          trigger={<FaInfoCircle />}
-          childrenClassName="max-w-80 text-sm"
+        <code
+          className={clsx(
+            "block font-mono text-xs break-all text-neutral-500",
+            {
+              "opacity-50": !isGroupEnabled,
+            },
+          )}
         >
-          {tool.description}
-        </PopoverBaseUI>
+          {tool.name}
+        </code>
       </div>
 
       <McpSwitch
