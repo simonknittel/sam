@@ -1,0 +1,35 @@
+# SCIM
+
+SAM is a SCIM 2.0 client ([RFC 7643](https://www.rfc-editor.org/rfc/rfc7643.html), [RFC 7644](https://www.rfc-editor.org/rfc/rfc7644.html)): it tells an external app which people can open it, and which roles they have. This document has only what the standard leaves open. It is the contract for the teams of these apps.
+
+**Status: planned.** SAM does not send the requests yet (issue [#1539](https://github.com/simonknittel/sam/issues/1539)).
+
+## Onboarding
+
+The team of the app gives us:
+
+1. The base URL of its SCIM server, and a bearer token
+2. The roles that the app needs
+
+## Requests
+
+- SAM uses only `GET` with the filter `externalId eq "…"`, `POST` and `PUT`, for `/Users` and `/Groups`. It uses no `PATCH`, no `DELETE` and no discovery endpoints.
+- SAM compares what the app must have with what the app confirmed the last time, and sends the difference. Thus an app that was offline gets the current state later, and can get a request more than one time.
+- SAM sends one request at a time, first the users and then the groups. It waits 10 seconds for an answer.
+
+## Users
+
+A person gets a user when they can open the app in SAM, also before their first login.
+
+| Field | Content |
+| - | - |
+| `externalId` | The id of the person. The login gives the same value as the claim `sub`. It never changes. |
+| `userName`, `emails` | The confirmed email address. It can change. |
+| `displayName` | The handle. It can change. |
+| `active` | `false` after the loss of the access, a ban or the deletion in SAM. The app must then end the sessions of the user. |
+
+SAM sends no other personal data, for example no real names.
+
+## Groups
+
+A group is a role that is selected for the app in SAM. Its `externalId` never changes, but its name can. When a role is no longer selected, SAM sends an empty list of members.
