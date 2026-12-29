@@ -2,7 +2,11 @@ import { FastifyOtelInstrumentation } from "@fastify/otel";
 import { diag, DiagLogLevel } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
+import {
+  AlwaysOffSampler,
+  BatchSpanProcessor,
+  ParentBasedSampler,
+} from "@opentelemetry/sdk-trace";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import type { Logger } from "@sam-monorepo/application";
 import { createDiagLogger } from "@sam-monorepo/infrastructure";
@@ -19,7 +23,7 @@ export interface Telemetry {
  * set. The exporter sends `http/protobuf`, like the app, and reads the
  * endpoint and the headers from the `OTEL_EXPORTER_OTLP_*` variables. The
  * logs go to the standard output of the container, not to OpenTelemetry. The
- * app decides which traces are recorded: the default sampler obeys the caller.
+ * app decides which traces are recorded.
  */
 export const startTelemetry = ({
   environment,
@@ -38,6 +42,9 @@ export const startTelemetry = ({
     spanProcessors: [
       new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
     ],
+    // Only the traces of a caller. The health check has none, and its database
+    // query would make a trace of its own each time.
+    sampler: new ParentBasedSampler({ root: new AlwaysOffSampler() }),
     // An empty list stops the SDK from making a pipeline from the environment
     metricReaders: [],
     logRecordProcessors: [],
