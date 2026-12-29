@@ -29,6 +29,7 @@ export interface PrincipalGrant {
   readonly createdAt: Date;
   readonly adminModeEnabledAt: Date | null;
   readonly disabledToolNames: string[];
+  readonly disabledToolGroups: string[];
 }
 
 export interface Principal {
@@ -59,7 +60,10 @@ export const resolvePrincipal = (
         createdAt: true,
         lastUsedAt: true,
         revokedAt: true,
-        settings: selectSwitchedOffSettings(SettingFamily.McpTool),
+        settings: selectSwitchedOffSettings(
+          SettingFamily.McpTool,
+          SettingFamily.McpToolGroup,
+        ),
       },
     });
 
@@ -111,6 +115,10 @@ export const resolvePrincipal = (
         adminModeEnabledAt: hasStaleAdminMode ? null : grant.adminModeEnabledAt,
         disabledToolNames: toSwitchedOffMembers(
           SettingFamily.McpTool,
+          grant.settings,
+        ),
+        disabledToolGroups: toSwitchedOffMembers(
+          SettingFamily.McpToolGroup,
           grant.settings,
         ),
       },

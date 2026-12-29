@@ -43,7 +43,10 @@ export const listOwnGrants = async (
       createdAt: true,
       lastUsedAt: true,
       adminModeEnabledAt: true,
-      settings: selectSwitchedOffSettings(SettingFamily.McpTool),
+      settings: selectSwitchedOffSettings(
+        SettingFamily.McpTool,
+        SettingFamily.McpToolGroup,
+      ),
     },
   });
 
@@ -60,6 +63,10 @@ export const listOwnGrants = async (
     adminModeEnabledAt: grant.adminModeEnabledAt,
     disabledToolNames: toSwitchedOffMembers(
       SettingFamily.McpTool,
+      grant.settings,
+    ),
+    disabledToolGroups: toSwitchedOffMembers(
+      SettingFamily.McpToolGroup,
       grant.settings,
     ),
   }));

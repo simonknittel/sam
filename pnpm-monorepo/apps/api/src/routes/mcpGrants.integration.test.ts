@@ -4,6 +4,7 @@ import {
   renameOwnGrantRoute,
   revokeOwnGrantRoute,
   setOwnGrantAdminModeRoute,
+  setOwnGrantToolGroupRoute,
   setOwnGrantToolRoute,
 } from "@sam-monorepo/api-contract/routes";
 import { UserRole } from "@sam-monorepo/database/browser";
@@ -56,6 +57,10 @@ test("shows, changes and disconnects an own connected client", async () => {
     params: { ...params, tool_name: "delete_ship" },
     body: { enabled: false },
   });
+  await client.request(setOwnGrantToolGroupRoute, {
+    params: { ...params, tool_group: "wiki" },
+    body: { enabled: false },
+  });
   await expect(
     client.request(setOwnGrantToolRoute, {
       params: { ...params, tool_name: "unknown_tool" },
@@ -90,6 +95,7 @@ test("shows, changes and disconnects an own connected client", async () => {
       lastUsedAt: null,
       adminModeEnabledAt: TEST_NOW,
       disabledToolNames: ["delete_ship"],
+      disabledToolGroups: ["wiki"],
     },
   ]);
   const toToolNames = (groups: typeof toolGroups) =>

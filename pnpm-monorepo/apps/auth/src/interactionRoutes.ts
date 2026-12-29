@@ -71,21 +71,21 @@ const sendPage = (
 const sendMessage = (reply: FastifyReply, status: number, message: Message) =>
   sendPage(reply, status, renderMessagePage(message));
 
-/** Without the box of its group, a tool is off too */
-const getDisabledToolNames = (
+const getDisabledTools = (
   toolGroups: readonly ToolCatalogGroup[],
   form: URLSearchParams,
 ) => {
   const enabledGroups = new Set(form.getAll(ConsentField.EnabledGroups));
   const enabledTools = new Set(form.getAll(ConsentField.EnabledTools));
 
-  return toolGroups.flatMap(({ group, tools }) =>
-    tools
-      .filter(
-        ({ name }) => !enabledGroups.has(group) || !enabledTools.has(name),
-      )
-      .map(({ name }) => name),
-  );
+  return {
+    disabledToolGroups: toolGroups
+      .map(({ group }) => group)
+      .filter((group) => !enabledGroups.has(group)),
+    disabledToolNames: toolGroups
+      .flatMap(({ tools }) => tools.map(({ name }) => name))
+      .filter((name) => !enabledTools.has(name)),
+  };
 };
 
 /**
@@ -308,7 +308,7 @@ export const registerInteractionRoutes = (
             grantCustomNameSchema.parse(
               form.get(ConsentField.CustomName) ?? "",
             ) || null,
-          disabledToolNames: getDisabledToolNames(toolGroups ?? [], form),
+          ...getDisabledTools(toolGroups ?? [], form),
           userAgent: request.headers["user-agent"] ?? null,
         });
 

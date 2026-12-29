@@ -16,6 +16,12 @@ export const mcpToolNameSchema = z
   .max(MAXIMUM_MCP_TOOL_NAME_LENGTH)
   .regex(MCP_TOOL_NAME_PATTERN);
 
+/**
+ * Does not make sure that the group exists. The host checks it with
+ * `isToolGroup()`.
+ */
+const mcpToolGroupIdSchema = mcpToolNameSchema;
+
 /** An empty name removes the own name: the list then shows the client name */
 export const grantCustomNameSchema = z
   .string()
@@ -42,6 +48,12 @@ export const setOwnGrantToolInputSchema = z.object({
   enabled: z.boolean(),
 });
 
+export const setOwnGrantToolGroupInputSchema = z.object({
+  grant_id: idSchema,
+  tool_group: mcpToolGroupIdSchema,
+  enabled: z.boolean(),
+});
+
 /** A connected client of the MCP server */
 export const ownGrantSchema = z.object({
   id: z.string(),
@@ -60,6 +72,8 @@ export const ownGrantSchema = z.object({
   /** See `createGrantActor()` of the application package */
   adminModeEnabledAt: dateCodec.nullable(),
   disabledToolNames: z.array(z.string()),
+  /** All tools of these groups are off, also those that a group gets later */
+  disabledToolGroups: z.array(z.string()),
 });
 
 export type OwnGrant = z.output<typeof ownGrantSchema>;

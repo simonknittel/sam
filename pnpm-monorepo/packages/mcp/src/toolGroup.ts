@@ -51,3 +51,7 @@ export const TOOL_GROUP_TITLES: Readonly<Record<ToolGroup, string>> = {
 };
 
 export const TOOL_GROUP_ORDER: readonly ToolGroup[] = Object.values(ToolGroup);
+
+const TOOL_GROUPS: ReadonlySet<string> = new Set(TOOL_GROUP_ORDER);
+
+export const isToolGroup = (value: string) => TOOL_GROUPS.has(value);

@@ -18,6 +18,7 @@ interface Props {
    */
   readonly toolGroups: readonly McpToolGroup[];
   readonly disabledToolNames: readonly string[];
+  readonly disabledToolGroups: readonly string[];
 }
 
 export const EditMcpToolsButton = ({
@@ -27,6 +28,7 @@ export const EditMcpToolsButton = ({
   clientHost,
   toolGroups,
   disabledToolNames,
+  disabledToolGroups,
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -60,6 +62,7 @@ export const EditMcpToolsButton = ({
           grantId={grantId}
           toolGroups={toolGroups}
           disabledToolNames={disabledToolNames}
+          disabledToolGroups={disabledToolGroups}
         />
       </Modal>
     </>

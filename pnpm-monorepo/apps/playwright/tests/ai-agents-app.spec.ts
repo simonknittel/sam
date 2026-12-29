@@ -157,6 +157,14 @@ test.describe("the app KI-Agenten", () => {
       { id: citizen.user.id },
     );
 
+    // The switch of the group also turns off its tools
+    await toggleLabel(
+      toolsDialog,
+      toolsDialog.getByRole("checkbox", { name: "Alle Tools: Benutzer" }),
+    ).click();
+    await expect(toolSwitch).toBeDisabled();
+    await expect.poll(() => laptop.listToolNames()).not.toContain("get_user");
+
     await expectAuditEvents(prisma, ["OAUTH_GRANT_RENAMED", "SETTING_UPDATED"]);
   });
 

@@ -50,6 +50,7 @@ export const createGrantWithAuthorizationCode = (
         redirectUri,
         customName: null,
         disabledToolNames: [],
+        disabledToolGroups: [],
         userAgent,
       },
     );

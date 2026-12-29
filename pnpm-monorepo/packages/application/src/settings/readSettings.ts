@@ -70,13 +70,18 @@ export const readSettingFamilyValue = async <Family extends SettingFamily>(
 };
 
 /**
- * The rows of the switched-off members of a family (see `defaultValue` of the
+ * The rows of the switched-off members of the families (see `defaultValue` of the
  * registry), for the relation `settings` of an owner. `toSwitchedOffMembers()`
  * gives their members.
  */
-export const selectSwitchedOffSettings = (family: SettingFamily) =>
+export const selectSwitchedOffSettings = (
+  ...families: [SettingFamily, ...SettingFamily[]]
+) =>
   ({
-    where: { key: { startsWith: `${family}.` }, value: { equals: false } },
+    where: {
+      OR: families.map((family) => ({ key: { startsWith: `${family}.` } })),
+      value: { equals: false },
+    },
     select: { key: true },
     orderBy: { key: "asc" },
   }) satisfies Prisma.SettingFindManyArgs;

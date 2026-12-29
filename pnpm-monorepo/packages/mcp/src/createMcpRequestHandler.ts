@@ -151,6 +151,7 @@ export const createMcpRequestHandler = ({
                     context: grantContext,
                     actor,
                     disabledToolNames: grant.disabledToolNames,
+                    disabledToolGroups: grant.disabledToolGroups,
                   }),
                 };
               },

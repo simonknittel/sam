@@ -1,16 +1,24 @@
+"use client";
+
 import type { McpToolGroup } from "@sam-monorepo/api-contract";
-import { McpToolSwitch } from "./McpToolSwitch";
+import clsx from "clsx";
+import { useOptimistic } from "react";
+import { updateMcpToolGroupSetting } from "../actions/updateMcpToolGroupSetting";
+import { updateMcpToolSetting } from "../actions/updateMcpToolSetting";
+import { McpSwitch } from "./McpSwitch";
 
 interface Props {
   readonly grantId: string;
   readonly toolGroups: readonly McpToolGroup[];
   readonly disabledToolNames: readonly string[];
+  readonly disabledToolGroups: readonly string[];
 }
 
 export const McpToolList = ({
   grantId,
   toolGroups,
   disabledToolNames,
+  disabledToolGroups,
 }: Props) => {
   const disabledToolNameSet = new Set(disabledToolNames);
 
@@ -22,6 +30,7 @@ export const McpToolList = ({
           grantId={grantId}
           toolGroup={toolGroup}
           disabledToolNames={disabledToolNameSet}
+          isEnabled={!disabledToolGroups.includes(toolGroup.group)}
         />
       ))}
     </div>
@@ -32,26 +41,43 @@ interface McpToolGroupSectionProps {
   readonly grantId: string;
   readonly toolGroup: McpToolGroup;
   readonly disabledToolNames: ReadonlySet<string>;
+  readonly isEnabled: boolean;
 }
 
 const McpToolGroupSection = ({
   grantId,
-  toolGroup,
+  toolGroup: { group, title, tools },
   disabledToolNames,
+  isEnabled,
 }: McpToolGroupSectionProps) => {
+  const [optimisticIsEnabled, setOptimisticIsEnabled] =
+    useOptimistic(isEnabled);
+
   return (
     <section>
-      <h3 className="border-b border-white/5 pb-2 font-mono font-bold uppercase">
-        {toolGroup.title}
-      </h3>
+      <div className="flex items-center gap-4 border-b border-white/5 pb-2">
+        <h3 className="min-w-0 flex-1 font-mono font-bold uppercase">
+          {title}
+        </h3>
+
+        <McpSwitch
+          className="flex-none"
+          label={`Alle Tools: ${title}`}
+          action={updateMcpToolGroupSetting}
+          fields={{ grantId, toolGroup: group }}
+          isEnabled={optimisticIsEnabled}
+          onChange={setOptimisticIsEnabled}
+        />
+      </div>
 
       <ul className="flex flex-col divide-y divide-white/5">
-        {toolGroup.tools.map((tool) => (
+        {tools.map((tool) => (
           <McpToolRow
             key={tool.name}
             grantId={grantId}
             tool={tool}
             isEnabled={!disabledToolNames.has(tool.name)}
+            isGroupEnabled={optimisticIsEnabled}
           />
         ))}
       </ul>
@@ -63,12 +89,23 @@ interface McpToolRowProps {
   readonly grantId: string;
   readonly tool: McpToolGroup["tools"][number];
   readonly isEnabled: boolean;
+  readonly isGroupEnabled: boolean;
 }
 
-const McpToolRow = ({ grantId, tool, isEnabled }: McpToolRowProps) => {
+const McpToolRow = ({
+  grantId,
+  tool,
+  isEnabled,
+  isGroupEnabled,
+}: McpToolRowProps) => {
+  const [optimisticIsEnabled, setOptimisticIsEnabled] =
+    useOptimistic(isEnabled);
+
   return (
     <li className="flex items-center gap-4 py-3">
-      <div className="min-w-0 flex-1">
+      <div
+        className={clsx("min-w-0 flex-1", { "opacity-50": !isGroupEnabled })}
+      >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h4 className="font-bold">{tool.title}</h4>
           <code className="font-mono text-xs break-all text-neutral-500">
@@ -81,12 +118,14 @@ const McpToolRow = ({ grantId, tool, isEnabled }: McpToolRowProps) => {
         </p>
       </div>
 
-      <McpToolSwitch
+      <McpSwitch
         className="flex-none"
-        grantId={grantId}
-        toolName={tool.name}
-        toolTitle={tool.title}
-        isEnabled={isEnabled}
+        label={tool.title}
+        action={updateMcpToolSetting}
+        fields={{ grantId, toolName: tool.name }}
+        isEnabled={optimisticIsEnabled}
+        onChange={setOptimisticIsEnabled}
+        disabled={!isGroupEnabled}
       />
     </li>
   );

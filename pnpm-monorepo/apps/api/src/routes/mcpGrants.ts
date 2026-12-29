@@ -3,6 +3,7 @@ import {
   renameOwnGrantRoute,
   revokeOwnGrantRoute,
   setOwnGrantAdminModeRoute,
+  setOwnGrantToolGroupRoute,
   setOwnGrantToolRoute,
 } from "@sam-monorepo/api-contract/routes";
 import {
@@ -16,7 +17,11 @@ import {
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import { getSettingFamilyKey, SettingFamily } from "@sam-monorepo/domain";
-import { isCatalogToolName, listGrantToolGroups } from "@sam-monorepo/mcp";
+import {
+  isCatalogToolName,
+  isToolGroup,
+  listGrantToolGroups,
+} from "@sam-monorepo/mcp";
 import type { RegisterRoute } from "../registerRoute.js";
 
 export const registerMcpGrantRoutes = (
@@ -57,6 +62,21 @@ export const registerMcpGrantRoutes = (
 
       await saveSetting(context, actor, {
         key: getSettingFamilyKey(SettingFamily.McpTool, tool_name),
+        value: enabled,
+        oauth_grant_id: grant_id,
+      });
+      return {};
+    },
+  );
+
+  registerRoute(
+    setOwnGrantToolGroupRoute,
+    async (actor, { params: { grant_id, tool_group }, body: { enabled } }) => {
+      if (!isToolGroup(tool_group))
+        throw new NotFoundError("The tool group does not exist");
+
+      await saveSetting(context, actor, {
+        key: getSettingFamilyKey(SettingFamily.McpToolGroup, tool_group),
         value: enabled,
         oauth_grant_id: grant_id,
       });

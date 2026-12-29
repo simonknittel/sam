@@ -21,6 +21,7 @@ export interface McpPrincipalExtra {
   readonly context: ApplicationContext;
   readonly actor: Actor;
   readonly disabledToolNames: readonly string[];
+  readonly disabledToolGroups: readonly string[];
 }
 
 export const toAuthInfoExtra = (
@@ -35,6 +36,7 @@ const principalExtraSchema = z.object({
   context: z.custom<ApplicationContext>(isObject),
   actor: z.custom<Actor>(isObject),
   disabledToolNames: z.array(z.string()),
+  disabledToolGroups: z.array(z.string()),
 });
 
 export interface CreateSamMcpHandlerOptions {
@@ -62,7 +64,7 @@ export const createSamMcpHandler = ({
           "The request has no principal. The host must authenticate the request before it calls the handler.",
         );
 
-      const { context, actor, disabledToolNames } = principal.data;
+      const { context, actor, ...switches } = principal.data;
       const server = new McpServer(
         { name: SERVER_NAME, version: serverVersion, title: SERVER_TITLE },
         {
@@ -76,7 +78,7 @@ export const createSamMcpHandler = ({
           },
         },
       );
-      registerTools(server, context, actor, { disabledToolNames });
+      registerTools(server, context, actor, switches);
       registerSkills(server);
 
       return server;

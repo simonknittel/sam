@@ -3416,6 +3416,21 @@ export const AuditEventDefinitions: {
       `OAuth client ${data.clientName} connected (${data.clientId}, grant ${data.grantId})${data.customName ? ` as ${data.customName}` : ""}${data.disabledToolNames.length > 0 ? ` with ${data.disabledToolNames.length} disabled MCP tool(s)` : ""}`,
   },
 
+  [AuditEventType.OAUTH_GRANT_CREATED_V3]: {
+    type: AuditEventType.OAUTH_GRANT_CREATED_V3,
+    app: AppId.AiAgents,
+    data: {
+      grantId: "string",
+      clientId: "string",
+      clientName: "string",
+      customName: "string",
+      disabledToolNames: ["string"],
+      disabledToolGroups: ["string"],
+    },
+    message: (data) =>
+      `OAuth client ${data.clientName} connected (${data.clientId}, grant ${data.grantId})${data.customName ? ` as ${data.customName}` : ""}${data.disabledToolNames.length + data.disabledToolGroups.length > 0 ? ` with ${data.disabledToolNames.length} disabled MCP tool(s) and ${data.disabledToolGroups.length} disabled tool group(s)` : ""}`,
+  },
+
   [AuditEventType.OAUTH_GRANT_RENAMED]: {
     type: AuditEventType.OAUTH_GRANT_RENAMED,
     app: AppId.AiAgents,

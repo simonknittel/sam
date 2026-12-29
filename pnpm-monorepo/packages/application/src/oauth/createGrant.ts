@@ -23,10 +23,11 @@ export interface CreateGrantInput {
   /** See `grantCustomNameSchema` */
   readonly customName: string | null;
   /**
-   * The caller makes sure that the tools exist. Only a grant of the MCP server
-   * has tools.
+   * The caller makes sure that the tools and the groups exist. Only a grant of
+   * the MCP server has them.
    */
   readonly disabledToolNames: readonly string[];
+  readonly disabledToolGroups: readonly string[];
   readonly userAgent: string | null;
 }
 
@@ -56,6 +57,7 @@ export const createGrant = (
     redirectUri,
     customName,
     disabledToolNames,
+    disabledToolGroups,
     userAgent,
   }: CreateGrantInput,
 ): Promise<{ readonly grantId: string }> =>
@@ -77,8 +79,15 @@ export const createGrant = (
         // The audit event of the grant holds these switches
         settings: {
           createMany: {
-            data: disabledToolNames.map((toolName) => ({
-              key: getSettingFamilyKey(SettingFamily.McpTool, toolName),
+            data: [
+              ...disabledToolNames.map((toolName) =>
+                getSettingFamilyKey(SettingFamily.McpTool, toolName),
+              ),
+              ...disabledToolGroups.map((toolGroup) =>
+                getSettingFamilyKey(SettingFamily.McpToolGroup, toolGroup),
+              ),
+            ].map((key) => ({
+              key,
               value: false,
               updatedAt: context.now(),
               updatedById: actor.citizen?.id ?? null,
@@ -91,13 +100,14 @@ export const createGrant = (
 
     await context.audit.create([
       {
-        type: AuditEventType.OAUTH_GRANT_CREATED_V2,
+        type: AuditEventType.OAUTH_GRANT_CREATED_V3,
         data: {
           grantId,
           clientId,
           clientName,
           customName,
           disabledToolNames: [...disabledToolNames],
+          disabledToolGroups: [...disabledToolGroups],
         },
         createdById: actor.userId,
       },

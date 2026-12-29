@@ -5,6 +5,7 @@ import {
   renameOwnGrantInputSchema,
   revokeOwnGrantInputSchema,
   setOwnGrantAdminModeInputSchema,
+  setOwnGrantToolGroupInputSchema,
   setOwnGrantToolInputSchema,
 } from "../mcpSettings/ownGrantSchemas.js";
 import { ApiSurface, defineRoute, HttpMethod } from "./apiRoute.js";
@@ -76,5 +77,17 @@ export const setOwnGrantToolRoute = defineRoute({
   summary: "Enable or disable a tool for a connected MCP client",
   params: setOwnGrantToolInputSchema.omit({ enabled: true }),
   body: setOwnGrantToolInputSchema.pick({ enabled: true }),
+  response: emptyResponseSchema,
+});
+
+export const setOwnGrantToolGroupRoute = defineRoute({
+  operationId: "set_own_mcp_grant_tool_group",
+  surface: ApiSurface.FirstParty,
+  method: HttpMethod.Patch,
+  path: "/mcp-grants/:grant_id/tool-groups/:tool_group",
+  tag: TAG,
+  summary: "Enable or disable a group of tools for a connected MCP client",
+  params: setOwnGrantToolGroupInputSchema.omit({ enabled: true }),
+  body: setOwnGrantToolGroupInputSchema.pick({ enabled: true }),
   response: emptyResponseSchema,
 });

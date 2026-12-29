@@ -23,6 +23,7 @@ export {
   renameOwnGrantRoute,
   revokeOwnGrantRoute,
   setOwnGrantAdminModeRoute,
+  setOwnGrantToolGroupRoute,
   setOwnGrantToolRoute,
 } from "./mcpGrantRoutes.js";
 export {

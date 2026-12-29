@@ -24,4 +24,4 @@ export {
   type McpRequestHandler,
 } from "./createMcpRequestHandler.js";
 export { ToolKind, type ToolCatalogEntry } from "./toolDefinition.js";
-export { ToolGroup } from "./toolGroup.js";
+export { ToolGroup, isToolGroup } from "./toolGroup.js";

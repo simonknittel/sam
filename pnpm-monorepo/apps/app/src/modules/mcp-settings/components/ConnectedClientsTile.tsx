@@ -141,6 +141,7 @@ const ConnectedClientRow = ({
           clientHost={grant.clientHost}
           toolGroups={toolGroups}
           disabledToolNames={grant.disabledToolNames}
+          disabledToolGroups={grant.disabledToolGroups}
         />
 
         <RevokeOAuthGrantButton

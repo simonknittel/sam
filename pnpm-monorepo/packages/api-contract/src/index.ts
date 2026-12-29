@@ -15,6 +15,7 @@ export {
   renameOwnGrantInputSchema,
   revokeOwnGrantInputSchema,
   setOwnGrantAdminModeInputSchema,
+  setOwnGrantToolGroupInputSchema,
   setOwnGrantToolInputSchema,
   type McpToolGroup,
   type OwnGrant,

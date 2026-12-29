@@ -125,6 +125,7 @@ const send = async <Result>(
           context,
           actor,
           disabledToolNames: OTHER_TOOL_NAMES,
+          disabledToolGroups: [],
           ...principal,
         }),
       },

@@ -113,12 +113,11 @@ test("an MCP client gets tokens for the API service, with the name and the tools
     userAgent: "Test browser",
   });
   const { grant } = await resolvePrincipal(apiContext, token);
-  expect(grant.disabledToolNames).toContain("get_user");
-  expect(grant.disabledToolNames).toContain("get_wiki_page");
-  expect(grant.disabledToolNames).not.toContain("list_tasks");
+  expect(grant.disabledToolNames).toEqual(["get_user"]);
+  expect(grant.disabledToolGroups).toEqual(["wiki"]);
   expect(auth.auditEvents.map(({ type }) => type)).toEqual([
     AuditEventType.USER_LOGIN_V3,
-    AuditEventType.OAUTH_GRANT_CREATED_V2,
+    AuditEventType.OAUTH_GRANT_CREATED_V3,
   ]);
 });
 

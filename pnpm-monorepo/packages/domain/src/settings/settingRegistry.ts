@@ -51,6 +51,8 @@ export enum SettingFamily {
   CalendarEntryType = "calendar.entry_types",
   SeasonalTheme = "seasonal.themes",
   McpTool = "mcp.tools",
+  /** Also for the tools that the group gets later */
+  McpToolGroup = "mcp.tool_groups",
   WikiPageLink = "wiki.page_links",
 }
 
@@ -60,6 +62,7 @@ export interface SettingFamilyMemberTypes {
   [SettingFamily.CalendarEntryType]: CalendarEntryType;
   [SettingFamily.SeasonalTheme]: SeasonalEventKey;
   [SettingFamily.McpTool]: string;
+  [SettingFamily.McpToolGroup]: string;
   [SettingFamily.WikiPageLink]: WikiPageLinkKey;
 }
 
@@ -275,6 +278,14 @@ export const SETTING_FAMILIES = {
     permission: null,
   }),
   [SettingFamily.McpTool]: defineSettingFamily({
+    scope: SettingScope.OAuthGrant,
+    appId: AppId.AiAgents,
+    members: MCP_TOOL_MEMBERS,
+    schema: z.boolean(),
+    defaultValue: true,
+    permission: { resource: "mcp", operation: "use" },
+  }),
+  [SettingFamily.McpToolGroup]: defineSettingFamily({
     scope: SettingScope.OAuthGrant,
     appId: AppId.AiAgents,
     members: MCP_TOOL_MEMBERS,

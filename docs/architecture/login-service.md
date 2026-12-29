@@ -38,7 +38,8 @@ sequenceDiagram
   page also tells the reason when the confirmed email address, the clearance,
   the two-factor authentication or the permission is missing.
 - **Consent:** each consent makes a new grant (a "connected client" in the app
-  KI-Agenten). The user can give an MCP client a name and turn off tools. Both
+  KI-Agenten). The user can give an MCP client a name, and turn off tools or a whole
+  group. A group that is off stays off for the tools that it gets later. Both
   can change later in the app KI-Agenten.
 - **Errors:** an error of an authorization request shows a page with a link to
   the client, not a redirect. Each client document on the internet is a valid

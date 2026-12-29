@@ -329,7 +329,9 @@ export enum AuditEventType {
   OAUTH_RECORDS_PURGED = "OAUTH_RECORDS_PURGED",
   OAUTH_RECORDS_PURGED_V2 = "OAUTH_RECORDS_PURGED_V2",
   MANUAL_NOTIFICATION_CREATED = "MANUAL_NOTIFICATION_CREATED",
+  /** @deprecated Superseded by OAUTH_GRANT_CREATED_V3 (adds the disabled tool groups) */
   OAUTH_GRANT_CREATED_V2 = "OAUTH_GRANT_CREATED_V2",
+  OAUTH_GRANT_CREATED_V3 = "OAUTH_GRANT_CREATED_V3",
   OAUTH_GRANT_RENAMED = "OAUTH_GRANT_RENAMED",
   /** @deprecated Superseded by SETTING_UPDATED (the tool switches of a grant moved to the Setting table) */
   MCP_TOOL_SETTING_UPDATED_V2 = "MCP_TOOL_SETTING_UPDATED_V2",
@@ -2256,6 +2258,10 @@ export interface AuditEventDataByType {
     clientName: string;
     customName: string | null;
     disabledToolNames: string[];
+  };
+
+  [AuditEventType.OAUTH_GRANT_CREATED_V3]: AuditEventDataByType[AuditEventType.OAUTH_GRANT_CREATED_V2] & {
+    disabledToolGroups: string[];
   };
 
   /** `customName` is null when the user removed the own name */
