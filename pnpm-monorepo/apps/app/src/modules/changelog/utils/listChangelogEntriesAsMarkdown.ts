@@ -2,27 +2,14 @@ import "server-only";
 
 import { env } from "@/env";
 import type { ChangelogEntrySource } from "@sam-monorepo/application";
+import { toChangelogEntrySources } from "@sam-monorepo/infrastructure";
 import { CHANGELOG_ENTRIES } from "../changelogEntries";
-import { resolveChangelogMarkdown } from "./resolveChangelogMarkdown";
-import { toChangelogRequiresAuth } from "./toChangelogRequiresAuth";
-
-const resolveEntries = () => {
-  const baseUrl = new URL(env.APP_BASE_URL);
-
-  return CHANGELOG_ENTRIES.map((entry): ChangelogEntrySource => ({
-    key: entry.key,
-    date: entry.date,
-    title: entry.title,
-    kind: entry.kind,
-    apps: entry.apps,
-    isTracked: entry.isTracked,
-    requiresAuth: toChangelogRequiresAuth(entry),
-    markdown: resolveChangelogMarkdown(entry, baseUrl),
-  }));
-};
 
 /** The entries change only with a deployment, thus they resolve once */
 let entries: readonly ChangelogEntrySource[] | undefined;
 
 export const listChangelogEntriesAsMarkdown = () =>
-  (entries ??= resolveEntries());
+  (entries ??= toChangelogEntrySources(
+    CHANGELOG_ENTRIES,
+    new URL(env.APP_BASE_URL),
+  ));

@@ -148,7 +148,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Test packages
-        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run test
+        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/changelog --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run test
         working-directory: pnpm-monorepo
 
       - name: Test Lambda functions
@@ -206,7 +206,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Typecheck packages
-        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run typecheck
+        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/changelog --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run typecheck
         working-directory: pnpm-monorepo
 
       - name: Typecheck scripts

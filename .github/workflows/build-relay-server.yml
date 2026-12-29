@@ -8,6 +8,7 @@ on:
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/packages/api-contract/**
       - pnpm-monorepo/packages/application/**
+      - pnpm-monorepo/packages/changelog/**
       - pnpm-monorepo/packages/database/**
       - pnpm-monorepo/packages/domain/**
       - pnpm-monorepo/packages/infrastructure/**
