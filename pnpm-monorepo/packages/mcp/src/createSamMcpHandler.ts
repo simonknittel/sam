@@ -85,7 +85,7 @@ export const createSamMcpHandler = ({
       // Only the 2026-07-28 revision. The legacy `initialize` handshake gets
       // the unsupported-protocol-version error.
       legacy: "reject",
-      // A serverless host has no shared event bus for `subscriptions/listen`
+      // The server is stateless, thus it has no `subscriptions/listen`
       maxSubscriptions: 0,
       onerror,
     },

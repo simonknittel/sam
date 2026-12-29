@@ -15,8 +15,8 @@ syncInjectedDepsAfterScripts:
   - migrate:dev
 
 # The `postinstall` scripts build the packages. With the default, pnpm skips
-# them when the dependencies did not change. Vercel restores `node_modules` from
-# the release before, thus the app would get the old build of the packages.
+# them when the dependencies did not change. Then a `pnpm install` after a
+# change in a package keeps the old build of the package.
 optimisticRepeatInstall: false
 
 overrides:

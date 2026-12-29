@@ -31,11 +31,7 @@ export function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-/**
- * Only /app is gated, so the proxy is limited to it. On Vercel, every request
- * passing through the proxy counts toward Fast Origin Transfer a second time,
- * so running it on routes it never acts on only adds cost.
- */
+/** Only /app is gated, so the proxy runs only there. */
 export const config = {
   matcher: ["/app/:path*"],
 };

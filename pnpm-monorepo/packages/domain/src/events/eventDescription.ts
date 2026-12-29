@@ -48,8 +48,7 @@ const MINIMUM_LIMIT = 100;
  * Discord's cap minus the note, rounded down.
  *
  * The value depends on the deployment, because the note contains the base
- * address. A preview deployment on Vercel has a longer address than production
- * and therefore a smaller limit.
+ * address. A longer base address gives a smaller limit.
  */
 export const getEventDescriptionMaxLength = (
   getEventUrl: (eventId: string) => string,

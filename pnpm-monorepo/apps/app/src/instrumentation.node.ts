@@ -27,7 +27,7 @@ const sdk = new NodeSDK({
   // provider sends nothing.
   logRecordProcessors: [],
   // Only the libraries that the app uses. The auto-instrumentations package
-  // loads and hooks about 40 modules in each cold start. The driver of Prisma
+  // loads and hooks about 40 modules at each start. The driver of Prisma
   // (`pg`) stays without an instrumentation: Prisma instruments the same
   // queries and its spans carry the SQL, thus the spans of the driver only
   // double the volume of each trace.

@@ -139,9 +139,9 @@ export const env = createEnv({
      */
     RELEASE_NUMBER: z.optional(z.coerce.number().check(z.int(), z.positive())),
     COMMIT_SHA: z.optional(z.string()),
-    /** AWS_PROFILE=sam-test terraform output access_key_app_vercel */
+    /** AWS_PROFILE=sam-test terraform output access_key_app */
     AWS_ACCESS_KEY_ID: z.optional(z.string()),
-    /** AWS_PROFILE=sam-test terraform output secret_access_key_app_vercel */
+    /** AWS_PROFILE=sam-test terraform output secret_access_key_app */
     AWS_SECRET_ACCESS_KEY: z.optional(z.string()),
     /** AWS_PROFILE=sam-test terraform output event_bus_arn */
     AWS_EVENT_BUS_ARN: z.optional(z.string()),

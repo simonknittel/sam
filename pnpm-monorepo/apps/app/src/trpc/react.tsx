@@ -22,8 +22,8 @@ const createQueryClient = () =>
       queries: {
         /**
          * The library defaults refetch every mounted query when the tab
-         * regains focus or the network comes back. All queries hit uncached
-         * serverless functions, so this produces redundant traffic;
+         * regains focus or the network comes back. Each query reaches the
+         * server without a cache, so this produces redundant traffic;
          * mutations invalidate explicitly where freshness matters.
          */
         refetchOnWindowFocus: false,
