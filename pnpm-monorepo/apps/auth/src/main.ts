@@ -16,7 +16,7 @@ import { withoutTraces, type Telemetry } from "./telemetry.js";
 /** Without an answer in this time, the kill switches are off until the first answer */
 const UNLEASH_READY_TIMEOUT_MILLISECONDS = 10_000;
 
-/** The kill switch of each resource (see docs/architecture/mcp-server.md) */
+/** The kill switch of each resource (see docs/architecture/login-service.md) */
 const RESOURCE_KILL_SWITCHES: Readonly<
   Record<OAuthResource, KillSwitchUnleashFlag>
 > = {

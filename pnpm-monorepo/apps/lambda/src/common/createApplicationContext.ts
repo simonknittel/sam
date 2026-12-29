@@ -69,7 +69,6 @@ export const createApplicationContext = ({
     urls: createApplicationUrls({ baseUrl, publicUploadBaseUrl }),
     signingKey: async () => null,
     clientMetadata: null,
-    allowInsecureLoopbackClientIds: false,
     // No Unleash in the Lambda functions: all parts are on
     isRemoteControlProgramTurnedOff: async () => false,
     relay: null,

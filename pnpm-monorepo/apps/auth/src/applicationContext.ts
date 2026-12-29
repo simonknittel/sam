@@ -67,7 +67,6 @@ export const createAuthApplicationContext = ({
     // The library signs the access tokens
     signingKey: async () => null,
     clientMetadata: createClientMetadataFetcher(),
-    allowInsecureLoopbackClientIds: false,
     isRemoteControlProgramTurnedOff,
     relay: null,
     connectionTokenVerificationKey: null,

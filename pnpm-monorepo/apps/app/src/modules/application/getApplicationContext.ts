@@ -120,7 +120,6 @@ const createApplicationContext = (): ApplicationContext => ({
   // Control Program and the requests to the relay service use the same key
   signingKey: getEmbedSigningKey,
   clientMetadata: null,
-  allowInsecureLoopbackClientIds: false,
   isRemoteControlProgramTurnedOff,
   relay: env.RELAY_URL
     ? createRelayClient({

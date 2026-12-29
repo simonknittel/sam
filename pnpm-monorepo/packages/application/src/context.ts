@@ -383,8 +383,6 @@ export interface ApplicationContext {
    * public key of `signingKey`.
    */
   readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
-  /** No use case reads it */
-  readonly allowInsecureLoopbackClientIds: boolean;
 }
 
 /** The path of the MCP endpoint of the API service */

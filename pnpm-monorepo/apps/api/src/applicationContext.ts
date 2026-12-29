@@ -193,7 +193,6 @@ export const createApiApplicationContext = ({
       urls,
       signingKey,
       clientMetadata: null,
-      allowInsecureLoopbackClientIds: false,
       isRemoteControlProgramTurnedOff: async () =>
         flags.isEnabled(KillSwitchUnleashFlag.DisableRemoteControlProgram),
       relay: environment.RELAY_URL

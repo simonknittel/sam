@@ -170,7 +170,6 @@ export const createRelayApplicationContext = ({
     }),
     signingKey: async () => null,
     clientMetadata: null,
-    allowInsecureLoopbackClientIds: false,
     isRemoteControlProgramTurnedOff: async () => programSwitch.isTurnedOff(),
     // This host is the relay service
     relay: null,

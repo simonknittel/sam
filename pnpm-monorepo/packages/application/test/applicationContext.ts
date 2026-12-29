@@ -82,7 +82,6 @@ export const createTestApplicationContext = ({
     }),
     signingKey: async () => null,
     clientMetadata: null,
-    allowInsecureLoopbackClientIds: false,
     isRemoteControlProgramTurnedOff: async () => false,
     relay: null,
     connectionTokenVerificationKey: null,

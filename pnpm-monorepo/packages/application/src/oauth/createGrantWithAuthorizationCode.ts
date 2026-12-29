@@ -49,6 +49,7 @@ export const createGrantWithAuthorizationCode = (
         clientName: DESKTOP_COMPANION_CLIENT_NAME,
         redirectUri,
         customName: null,
+        disabledToolNames: [],
         userAgent,
       },
     );
