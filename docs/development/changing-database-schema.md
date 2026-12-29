@@ -8,9 +8,10 @@
 5. Commit
 6. Apply the migration to the other developer databases: `pnpm run migrate:dev`
 7. Apply the migration to the production database at the correct time (see [Database migrations](./releasing.md#database-migrations): usually before the push to `main`). Use a checkout that contains the migration, and make sure that the output names it: `No pending migrations to apply` can mean that the checkout does not contain the migration. Use one of these options:
-   - Run the "Production database migrations" GitHub workflow on a branch that contains the migration: `gh workflow run production-database-migrations.yml --ref <branch>`. The branch must be on GitHub. The log of the step "Run database migrations" names the applied migrations.
-   - fish: `bwu && bw sync && DATABASE_URL=(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
-   - bash: `bwu && bw sync && DATABASE_URL=$(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
+   - Run `prisma migrate deploy` on your machine. Use this option before the push to `main`.
+     - fish: `bwu && bw sync && DATABASE_URL=(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
+     - bash: `bwu && bw sync && DATABASE_URL=$(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
+   - Run the "Production database migrations" GitHub workflow: `gh workflow run production-database-migrations.yml`. The workflow runs only on `main`, because only `main` can use the environment `Production`. Thus use this option only for a migration that is on `main` already, for example a migration that removes a column after the release. The log of the step "Run database migrations" names the applied migrations.
 
 ## Create a migration and keep the local data
 
