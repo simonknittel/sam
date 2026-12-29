@@ -6,5 +6,7 @@ paths-ignore:
   - '**/*.test.tsx'
   - pnpm-monorepo/apps/playwright
   - pnpm-monorepo/apps/api/test
+  - pnpm-monorepo/apps/auth/dev
+  - pnpm-monorepo/apps/auth/test
   - pnpm-monorepo/apps/relay/test
   - pnpm-monorepo/packages/application/test

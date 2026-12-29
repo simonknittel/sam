@@ -83,10 +83,15 @@ jobs:
       git_ref: ${{ needs.create_release.outputs.sha }}
     secrets: inherit
 
-  build_api_image:
-    name: Build API image
+  build_service_images:
+    name: Build image of ${{ matrix.host }}
     needs: [create_release]
     runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [api, auth]
 
     permissions:
       contents: read
@@ -117,18 +122,18 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: pnpm-monorepo
-          file: pnpm-monorepo/apps/api/Dockerfile
+          file: pnpm-monorepo/apps/${{ matrix.host }}/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/sam-api:latest
-            ghcr.io/${{ github.repository_owner }}/sam-api:${{ needs.create_release.outputs.sha }}
-          cache-from: type=gha,scope=sam-api
-          cache-to: type=gha,mode=max,scope=sam-api
+            ghcr.io/${{ github.repository_owner }}/sam-${{ matrix.host }}:latest
+            ghcr.io/${{ github.repository_owner }}/sam-${{ matrix.host }}:${{ needs.create_release.outputs.sha }}
+          cache-from: type=gha,scope=sam-${{ matrix.host }}
+          cache-to: type=gha,mode=max,scope=sam-${{ matrix.host }}
 
       # See .github/workflows/build-relay-server.yml for the number
       - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
-          package-name: sam-api
+          package-name: sam-${{ matrix.host }}
           package-type: container
           min-versions-to-keep: 15
 

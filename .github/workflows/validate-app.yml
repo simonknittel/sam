@@ -10,6 +10,7 @@ on:
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/lambda/**
       - pnpm-monorepo/apps/api/**
+      - pnpm-monorepo/apps/auth/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
@@ -29,6 +30,7 @@ on:
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/lambda/**
       - pnpm-monorepo/apps/api/**
+      - pnpm-monorepo/apps/auth/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
@@ -137,7 +139,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Install dependencies
-        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/api... --filter @sam-monorepo/lambda... --filter @sam-monorepo/relay...
+        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/api... --filter @sam-monorepo/auth... --filter @sam-monorepo/lambda... --filter @sam-monorepo/relay...
         working-directory: pnpm-monorepo
         env:
           # See the lint job's install step
@@ -163,6 +165,10 @@ jobs:
 
       - name: Test API service
         run: pnpm --filter @sam-monorepo/api run test
+        working-directory: pnpm-monorepo
+
+      - name: Test login service
+        run: pnpm --filter @sam-monorepo/auth run test
         working-directory: pnpm-monorepo
 
       # The production server runs in UTC, thus a date rule that works only
@@ -195,7 +201,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Install dependencies
-        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/lambda... --filter @sam-monorepo/api... --filter @sam-monorepo/scripts... --filter @sam-monorepo/mcp... --filter @sam-monorepo/relay...
+        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/lambda... --filter @sam-monorepo/api... --filter @sam-monorepo/auth... --filter @sam-monorepo/scripts... --filter @sam-monorepo/mcp... --filter @sam-monorepo/relay...
         working-directory: pnpm-monorepo
         env:
           # See the lint job's install step
@@ -223,4 +229,8 @@ jobs:
 
       - name: Typecheck API service
         run: pnpm --filter @sam-monorepo/api run typecheck
+        working-directory: pnpm-monorepo
+
+      - name: Typecheck login service
+        run: pnpm --filter @sam-monorepo/auth run typecheck
         working-directory: pnpm-monorepo
