@@ -1,23 +1,12 @@
+import {
+  DESKTOP_COMPANION_REDIRECT_URI,
+  REMOTE_CONTROL_PROGRAM_SCOPE,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
-import { MAX_URL_LENGTH, PKCE_VALUE, SUPPORTED_SCOPES } from "./constants.js";
-import {
-  isPermittedRedirectUri,
-  matchRedirectUri,
-} from "./matchRedirectUri.js";
-import {
-  ClientMetadataError,
-  ClientMetadataErrorReason,
-  resolveClientMetadata,
-  type ClientMetadata,
-} from "./resolveClientMetadata.js";
-import {
-  findOAuthResource,
-  getOAuthResourceOfClient,
-  getOAuthResourceScope,
-  getOAuthResourceUrl,
-  type OAuthResource,
-} from "./resources.js";
+import { MAX_URL_LENGTH, PKCE_VALUE } from "./constants.js";
+import { getDesktopCompanionClientId } from "./desktopCompanionClient.js";
+import { matchRedirectUri } from "./matchRedirectUri.js";
 
 export type AuthorizationRequestParameters = Readonly<
   Record<string, string | string[] | undefined>
@@ -35,10 +24,8 @@ export enum AuthorizationRequestValidationKind {
 }
 
 export enum AuthorizationClientErrorReason {
+  /** Each client except the desktop companion */
   InvalidClientId = "invalid_client_id",
-  ClientMetadataUnavailable = "client_metadata_unavailable",
-  InvalidClientMetadata = "invalid_client_metadata",
-  /** Missing, not registered in the document, or with a refused scheme */
   InvalidRedirectUri = "invalid_redirect_uri",
 }
 
@@ -53,110 +40,63 @@ export enum AuthorizationErrorCode {
 
 const MAX_STATE_LENGTH = 512;
 
-const urlParameterSchema = z.string().min(1).max(MAX_URL_LENGTH);
-
 /**
  * A parameter that the request repeats is an array, thus it is not valid (RFC
  * 6749 section 3.1)
  */
-export const authorizationRequestSchema = z.object({
+const authorizationRequestSchema = z.object({
   code_challenge: z.string().regex(PKCE_VALUE),
   code_challenge_method: z.literal("S256"),
   scope: z.string().max(1000).optional(),
-  resource: urlParameterSchema.optional(),
+  resource: z.string().max(MAX_URL_LENGTH).optional(),
 });
 
+export interface ValidAuthorizationRequest {
+  readonly kind: AuthorizationRequestValidationKind.Valid;
+  /** With the port of the request */
+  readonly redirectUri: string;
+  readonly codeChallenge: string;
+  readonly state: string | undefined;
+}
+
 export type AuthorizationRequestValidation =
-  | {
-      readonly kind: AuthorizationRequestValidationKind.Valid;
-      readonly client: ClientMetadata;
-      /** With the port of the request for a loopback URI */
-      readonly redirectUri: string;
-      readonly codeChallenge: string;
-      readonly state: string | undefined;
-      /** The one scope of the resource */
-      readonly scope: string;
-      /** The URL of the resource */
-      readonly resource: string;
-      readonly oauthResource: OAuthResource;
-    }
+  | ValidAuthorizationRequest
   | {
       readonly kind: AuthorizationRequestValidationKind.ClientError;
       readonly reason: AuthorizationClientErrorReason;
-      /** A short English message without internal data */
-      readonly message: string;
     }
   | {
       readonly kind: AuthorizationRequestValidationKind.RedirectError;
       readonly redirectUri: string;
       readonly error: AuthorizationErrorCode;
+      /** A short English text without internal data */
       readonly description: string;
       readonly state: string | undefined;
     };
 
-const toClientErrorReason = (reason: ClientMetadataErrorReason) => {
-  switch (reason) {
-    case ClientMetadataErrorReason.InvalidClientId:
-      return AuthorizationClientErrorReason.InvalidClientId;
-    case ClientMetadataErrorReason.DocumentUnavailable:
-      return AuthorizationClientErrorReason.ClientMetadataUnavailable;
-    case ClientMetadataErrorReason.InvalidDocument:
-      return AuthorizationClientErrorReason.InvalidClientMetadata;
-    default:
-      throw new Error(`Unknown reason: ${reason satisfies never}`);
-  }
-};
-
 /**
  * The consent page calls it before it shows the consent, and the approve and
- * deny actions call it again with the parameters of the form. The client id
- * selects the resource (see `OAuthResource`). A `resource` parameter must name
- * this resource.
+ * deny actions call it again with the parameters of the form
  */
-export const validateAuthorizationRequest = async (
+export const validateAuthorizationRequest = (
   context: ApplicationContext,
   parameters: AuthorizationRequestParameters,
-): Promise<AuthorizationRequestValidation> => {
-  const clientId = urlParameterSchema.safeParse(parameters.client_id);
-  if (!clientId.success)
+): AuthorizationRequestValidation => {
+  if (parameters.client_id !== getDesktopCompanionClientId(context))
     return {
       kind: AuthorizationRequestValidationKind.ClientError,
       reason: AuthorizationClientErrorReason.InvalidClientId,
-      message: "The client_id parameter is missing or not valid",
     };
 
-  const requestedRedirectUri = urlParameterSchema.safeParse(
-    parameters.redirect_uri,
-  );
-  if (!requestedRedirectUri.success)
-    return {
-      kind: AuthorizationRequestValidationKind.ClientError,
-      reason: AuthorizationClientErrorReason.InvalidRedirectUri,
-      message: "The redirect_uri parameter is missing or not valid",
-    };
-
-  let client: ClientMetadata;
-  try {
-    client = await resolveClientMetadata(context, { clientId: clientId.data });
-  } catch (error) {
-    if (!(error instanceof ClientMetadataError)) throw error;
-
-    return {
-      kind: AuthorizationRequestValidationKind.ClientError,
-      reason: toClientErrorReason(error.reason),
-      message: error.message,
-    };
-  }
-
-  const redirectUri = requestedRedirectUri.data;
+  const { redirect_uri: redirectUri } = parameters;
   if (
-    !matchRedirectUri(client.redirectUris, redirectUri) ||
-    !isPermittedRedirectUri(redirectUri)
+    typeof redirectUri !== "string" ||
+    redirectUri.length > MAX_URL_LENGTH ||
+    !matchRedirectUri([DESKTOP_COMPANION_REDIRECT_URI], redirectUri)
   )
     return {
       kind: AuthorizationRequestValidationKind.ClientError,
       reason: AuthorizationClientErrorReason.InvalidRedirectUri,
-      message: "The client does not permit this redirect URI",
     };
 
   const redirectError = (
@@ -206,46 +146,29 @@ export const validateAuthorizationRequest = async (
       state.data,
     );
 
-  /**
-   * The grant gets only the scope of the resource of the client. A scope of
-   * the other resource has no effect (RFC 6749 section 3.3), thus an MCP
-   * client that asks for all scopes of the metadata still connects.
-   */
-  const requestedScopes = request.data.scope?.split(" ").filter(Boolean) ?? [];
-  if (requestedScopes.some((scope) => !SUPPORTED_SCOPES.includes(scope)))
+  const { scope, resource, code_challenge: codeChallenge } = request.data;
+  if (scope !== undefined && scope !== REMOTE_CONTROL_PROGRAM_SCOPE)
     return redirectError(
       AuthorizationErrorCode.InvalidScope,
-      `The supported scopes are: ${SUPPORTED_SCOPES.join(" ")}`,
+      `The supported scope is ${REMOTE_CONTROL_PROGRAM_SCOPE}`,
       state.data,
     );
 
-  const oauthResource = getOAuthResourceOfClient(context, client.clientId);
-  if (request.data.resource !== undefined) {
-    const requestedResource = findOAuthResource(context, request.data.resource);
-    if (requestedResource === null)
-      return redirectError(
-        AuthorizationErrorCode.InvalidTarget,
-        "The resource is not a resource of this authorization server",
-        state.data,
-      );
-
-    if (requestedResource !== oauthResource)
-      return redirectError(
-        AuthorizationErrorCode.InvalidTarget,
-        "The client cannot get tokens for this resource",
-        state.data,
-      );
-  }
+  if (
+    resource !== undefined &&
+    resource !== context.urls.remoteControlProgramResourceUrl.href
+  )
+    return redirectError(
+      AuthorizationErrorCode.InvalidTarget,
+      "The client cannot get tokens for this resource",
+      state.data,
+    );
 
   return {
     kind: AuthorizationRequestValidationKind.Valid,
-    client,
     redirectUri,
-    codeChallenge: request.data.code_challenge,
+    codeChallenge,
     state: state.data,
-    scope: getOAuthResourceScope(oauthResource),
-    resource: getOAuthResourceUrl(context, oauthResource).href,
-    oauthResource,
   };
 };
 

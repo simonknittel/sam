@@ -3,9 +3,8 @@ import { metadataResponse } from "@/modules/oauth/utils/responses";
 import { getDesktopCompanionClientMetadataDocument } from "@sam-monorepo/application";
 
 /**
- * The Client ID Metadata Document of the desktop companion, on its client id.
- * The authorization server of the app knows the same document without a
- * fetch. Public.
+ * The Client ID Metadata Document of the desktop companion at the OAuth login
+ * of the app, on its client id. Public.
  */
 export const GET = () =>
   metadataResponse(

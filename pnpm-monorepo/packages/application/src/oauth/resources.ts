@@ -1,5 +1,5 @@
 import { REMOTE_CONTROL_PROGRAM_SCOPE } from "@sam-monorepo/domain";
-import { createActor, type Actor } from "../actor.js";
+import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { canUseMcp, requireMcpAccess } from "../mcpAccess.js";
 import {
@@ -63,57 +63,11 @@ export const getOAuthResourceScope = (resource: OAuthResource) => {
 };
 
 /**
- * The MCP SDK compares the resource of a token in the same way: without a
- * fragment and without one trailing slash
- */
-const toComparableResource = (resource: string) =>
-  resource.replace(/#.*$/, "").replace(/\/$/, "");
-
-/**
- * Gives the resource of a `resource` parameter, or null for a different
- * value. A resource with a fragment is not valid (RFC 8707 section 2).
- */
-export const findOAuthResource = (
-  context: ResourceContext,
-  resourceParameter: string,
-): OAuthResource | null => {
-  if (resourceParameter.includes("#")) return null;
-
-  return (
-    Object.values(OAuthResource).find(
-      (resource) =>
-        toComparableResource(resourceParameter) ===
-        toComparableResource(getOAuthResourceUrl(context, resource).href),
-    ) ?? null
-  );
-};
-
-/**
- * The actor of the requests for the resource. The desktop companion never
- * has admin mode (decision 35 of the Remote Control Program): an admin needs
- * `remoteControlProgram;use`, also at the consent.
- */
-export const toOAuthResourceActor = (
-  actor: Actor,
-  resource: OAuthResource,
-): Actor => {
-  switch (resource) {
-    case OAuthResource.Mcp:
-      return actor;
-    case OAuthResource.RemoteControlProgram:
-      return actor.adminMode
-        ? createActor({ ...actor, adminMode: false })
-        : actor;
-    default:
-      throw new Error(`Unknown resource: ${resource satisfies never}`);
-  }
-};
-
-/**
  * The permission of the resource: `mcp;use`, or `remoteControlProgram;use`
  * with a citizen. It gates the consent page, the creation of a grant, the
- * token requests and each request with an access token. Give the actor of
- * `toOAuthResourceActor()`.
+ * token requests and each request with an access token. The actor of the
+ * desktop companion must not have admin mode (decision 35 of the Remote Control
+ * Program).
  */
 export const canUseOAuthResource = (actor: Actor, resource: OAuthResource) => {
   switch (resource) {

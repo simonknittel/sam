@@ -6,6 +6,7 @@ import {
 } from "@/modules/application";
 import { requireAuthenticationApi } from "@/modules/auth/server";
 import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
+import { getLoginContext } from "@/modules/oauth/utils/getLoginContext";
 import {
   authenticateDesktopCompanion,
   InvalidTokenError,
@@ -63,7 +64,7 @@ const handleAccessTokenRequest = async (
   if (!accessToken) return bearerChallengeResponse("invalid_request", 400);
 
   try {
-    const context = getApplicationContext();
+    const context = getLoginContext();
     // The token before the body: a request without a valid token gets 401
     const principal = await authenticateDesktopCompanion(context, accessToken);
 

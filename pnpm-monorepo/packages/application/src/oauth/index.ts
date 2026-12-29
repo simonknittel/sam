@@ -10,30 +10,16 @@ export {
 } from "./constants.js";
 export { createGrant, type CreateGrantInput } from "./createGrant.js";
 export {
-  createGrantWithAuthorizationCode,
-  type CreateGrantWithAuthorizationCodeInput,
-  type CreateGrantWithAuthorizationCodeOutput,
-} from "./createGrantWithAuthorizationCode.js";
-export {
   DESKTOP_COMPANION_CLIENT_NAME,
   getDesktopCompanionClientId,
-  getDesktopCompanionClientMetadataDocument,
 } from "./desktopCompanionClient.js";
-export {
-  InvalidTokenError,
-  OAuthTokenError,
-  OAuthTokenErrorCode,
-  SigningKeyUnavailableError,
-} from "./errors.js";
+export { InvalidTokenError, SigningKeyUnavailableError } from "./errors.js";
 export { findActiveGrant } from "./findActiveGrant.js";
 export {
   loadClientMetadataDocument,
   type LoadedClientMetadataDocument,
 } from "./loadClientMetadataDocument.js";
-export {
-  getAuthorizationServerMetadata,
-  getProtectedResourceMetadata,
-} from "./metadata.js";
+export { getProtectedResourceMetadata } from "./metadata.js";
 export {
   OAuthAccessRefusal,
   loadOAuthAccess,
@@ -54,15 +40,6 @@ export {
   type PurgeExpiredOAuthRecordsOutput,
 } from "./purgeExpiredOAuthRecords.js";
 export {
-  redeemAuthorizationCode,
-  redeemAuthorizationCodeInputSchema,
-} from "./redeemAuthorizationCode.js";
-export {
-  refreshAccessToken,
-  refreshAccessTokenInputSchema,
-} from "./refreshAccessToken.js";
-export type { ClientMetadata } from "./resolveClientMetadata.js";
-export {
   resolvePrincipal,
   type Principal,
   type PrincipalGrant,
@@ -73,9 +50,32 @@ export {
   getOAuthResourceOfClient,
   getOAuthResourceScope,
   getOAuthResourceUrl,
-  toOAuthResourceActor,
 } from "./resources.js";
 export { revokeGrant } from "./revokeGrant.js";
+
+/**
+ * Only the OAuth login of the app (`modules/oauth`) uses the exports below. It
+ * is for the installed versions of the desktop companion that do not know the
+ * login service. The next release deletes the exports with their files. Only
+ * `desktopCompanionClient.ts`, `errors.ts` and `metadata.ts` stay.
+ */
+export { createAppLoginContext, toDesktopCompanionActor } from "./appLogin.js";
+export {
+  createGrantWithAuthorizationCode,
+  type CreateGrantWithAuthorizationCodeInput,
+  type CreateGrantWithAuthorizationCodeOutput,
+} from "./createGrantWithAuthorizationCode.js";
+export { getDesktopCompanionClientMetadataDocument } from "./desktopCompanionClient.js";
+export { OAuthTokenError, OAuthTokenErrorCode } from "./errors.js";
+export { getAuthorizationServerMetadata } from "./metadata.js";
+export {
+  redeemAuthorizationCode,
+  redeemAuthorizationCodeInputSchema,
+} from "./redeemAuthorizationCode.js";
+export {
+  refreshAccessToken,
+  refreshAccessTokenInputSchema,
+} from "./refreshAccessToken.js";
 export { revokeToken, revokeTokenInputSchema } from "./revokeToken.js";
 export type { TokenResponse } from "./tokenResponse.js";
 export {
@@ -86,4 +86,5 @@ export {
   validateAuthorizationRequest,
   type AuthorizationRequestParameters,
   type AuthorizationRequestValidation,
+  type ValidAuthorizationRequest,
 } from "./validateAuthorizationRequest.js";

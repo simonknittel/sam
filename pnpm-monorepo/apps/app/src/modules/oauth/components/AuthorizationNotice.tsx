@@ -1,7 +1,6 @@
 import { Button2 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
-import { getRedirectTarget } from "../utils/consent";
 
 interface Props {
   readonly message: string;
@@ -25,7 +24,7 @@ export const AuthorizationNotice = ({ message, errorResponseUrl }: Props) => (
         </div>
 
         <p className="text-right text-sm break-all text-neutral-500">
-          Du wirst weitergeleitet zu {getRedirectTarget(errorResponseUrl)}
+          Du wirst weitergeleitet zu {new URL(errorResponseUrl).host}
         </p>
       </>
     ) : (

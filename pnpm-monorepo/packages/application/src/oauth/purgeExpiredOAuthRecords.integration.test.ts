@@ -21,7 +21,7 @@ const minutesFromNow = (minutes: number) =>
 const CLIENT = {
   clientId: "https://client.example.com/metadata",
   scope: "mcp",
-  resource: "https://sam.example.com/api/mcp",
+  resource: "https://sam-api.example.com/mcp",
 };
 
 let userId: string;

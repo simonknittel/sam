@@ -14,13 +14,12 @@ import { createTestSigningKey } from "../../../test/signingKey.js";
 import type { Actor } from "../../actor.js";
 import { SIGNING_KEY_ALGORITHM, type SigningKey } from "../../context.js";
 import { ForbiddenError, NotFoundError } from "../../errors.js";
+import { createAppLoginContext } from "../../oauth/appLogin.js";
 import { createGrantWithAuthorizationCode } from "../../oauth/createGrantWithAuthorizationCode.js";
 import { getDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
-import { OAuthTokenErrorCode } from "../../oauth/errors.js";
 import { redeemAuthorizationCode } from "../../oauth/redeemAuthorizationCode.js";
-import { refreshAccessToken } from "../../oauth/refreshAccessToken.js";
-import { OAuthResource } from "../../oauth/resources.js";
 import {
+  AuthorizationClientErrorReason,
   AuthorizationRequestValidationKind,
   validateAuthorizationRequest,
 } from "../../oauth/validateAuthorizationRequest.js";
@@ -61,11 +60,14 @@ beforeEach(async () => {
 });
 
 /** The app: it signs the tokens */
-const createAppContext = () =>
-  createTestApplicationContext({
+const createAppContext = () => {
+  const { context, auditEvents } = createTestApplicationContext({
     signingKey: async () => signingKey,
     relay: createTestRelayService().relay,
   });
+
+  return { context: createAppLoginContext(context), auditEvents };
+};
 
 /** The relay service: no signing key, the key set of the app */
 const createRelayContext = () =>
@@ -114,30 +116,19 @@ const signInDesktopCompanion = async (actor: Actor) => {
   const clientId = getDesktopCompanionClientId(context);
   const pkce = createPkcePair();
 
-  const validation = await validateAuthorizationRequest(
+  const validation = validateAuthorizationRequest(
     context,
     createAuthorizationParameters(clientId, REDIRECT_URI, pkce.challenge),
   );
   if (validation.kind !== AuthorizationRequestValidationKind.Valid)
     throw new Error(`The request is not valid: ${validation.kind}`);
 
-  expect(validation).toMatchObject({
-    client: { clientId, clientName: "SAM Desktop Companion" },
-    redirectUri: REDIRECT_URI,
-    scope: "remote_control_program",
-    resource: REMOTE_CONTROL_PROGRAM_RESOURCE,
-    oauthResource: OAuthResource.RemoteControlProgram,
-  });
-
   const { code } = await createGrantWithAuthorizationCode(context, actor, {
     ...validation,
-    customName: null,
-    disabledToolNames: [],
     userAgent: USER_AGENT,
   });
 
   return {
-    clientId,
     tokens: await redeemAuthorizationCode(context, {
       grant_type: "authorization_code",
       code,
@@ -148,6 +139,22 @@ const signInDesktopCompanion = async (actor: Actor) => {
     }),
   };
 };
+
+test("the OAuth login of the app knows only the desktop companion", () => {
+  expect(
+    validateAuthorizationRequest(
+      createAppContext().context,
+      createAuthorizationParameters(
+        MCP_CLIENT_ID,
+        REDIRECT_URI,
+        createPkcePair().challenge,
+      ),
+    ),
+  ).toEqual({
+    kind: AuthorizationRequestValidationKind.ClientError,
+    reason: AuthorizationClientErrorReason.InvalidClientId,
+  });
+});
 
 test("a connection token works only for the runtime kind of its source", async () => {
   const owner = await createOwner();
@@ -283,7 +290,7 @@ test("the sign-out revokes only an own grant of the desktop companion, and a sec
       clientName: "MCP client",
       redirectHost: "client.example.com",
       scope: "mcp",
-      resource: "https://sam.example.com/api/mcp",
+      resource: "https://sam-api.example.com/mcp",
     },
   });
 
@@ -317,27 +324,4 @@ test("an admin in admin mode cannot consent to the desktop companion without rem
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
   expect(await prisma.oAuthGrant.count()).toBe(0);
-});
-
-test("a refresh keeps the scope of the grant, and ignores the scope of the other resource", async () => {
-  const owner = await createOwner();
-  const { context } = createAppContext();
-  const { clientId, tokens } = await signInDesktopCompanion(owner);
-
-  const refreshed = await refreshAccessToken(context, {
-    grant_type: "refresh_token",
-    refresh_token: tokens.refresh_token,
-    client_id: clientId,
-    scope: "mcp remote_control_program offline_access",
-  });
-  expect(refreshed.scope).toBe("remote_control_program");
-
-  await expect(
-    refreshAccessToken(context, {
-      grant_type: "refresh_token",
-      refresh_token: refreshed.refresh_token,
-      client_id: clientId,
-      scope: "unknown",
-    }),
-  ).rejects.toMatchObject({ error: OAuthTokenErrorCode.InvalidScope });
 });

@@ -1,19 +1,5 @@
-import { REMOTE_CONTROL_PROGRAM_SCOPE } from "@sam-monorepo/domain";
-
 /** The only scope of the MCP server. It gives the permissions of the user. */
 export const MCP_SCOPE = "mcp";
-
-/**
- * Accepted in an authorization request, but without an effect: the
- * authorization code grant always gives a refresh token
- */
-export const OFFLINE_ACCESS_SCOPE = "offline_access";
-
-export const SUPPORTED_SCOPES: readonly string[] = [
-  MCP_SCOPE,
-  REMOTE_CONTROL_PROGRAM_SCOPE,
-  OFFLINE_ACCESS_SCOPE,
-];
 
 export const ACCESS_TOKEN_LIFETIME_IN_SECONDS = 60 * 60;
 

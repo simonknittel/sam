@@ -1,10 +1,5 @@
-import { getApplicationContext } from "@/modules/application";
+import { getLoginContext } from "@/modules/oauth/utils/getLoginContext";
 import {
-  getOAuthResourceOfClientParameter,
-  isOAuthResourceTurnedOff,
-} from "@/modules/oauth/utils/isOAuthResourceTurnedOff";
-import {
-  corsPreflightResponse,
   temporarilyUnavailableResponse,
   tokenEndpointResponse,
 } from "@/modules/oauth/utils/responses";
@@ -20,11 +15,13 @@ import {
   redeemAuthorizationCodeInputSchema,
   refreshAccessToken,
   refreshAccessTokenInputSchema,
+  type ApplicationContext,
 } from "@sam-monorepo/application";
 
-const handleTokenRequest = (fields: Record<string, string>) => {
-  const context = getApplicationContext();
-
+const handleTokenRequest = (
+  context: ApplicationContext,
+  fields: Record<string, string>,
+) => {
   switch (fields.grant_type) {
     case "authorization_code":
       return redeemAuthorizationCode(
@@ -53,25 +50,19 @@ const handleTokenRequest = (fields: Record<string, string>) => {
 };
 
 /**
- * RFC 6749 section 3.2. Public by design: the clients are public clients, PKCE
- * and the single-use codes and refresh tokens protect it. The kill switch of
- * the resource of the client stops it.
+ * RFC 6749 section 3.2. Public by design: the client is a public client, PKCE
+ * and the single-use codes and refresh tokens protect it
  */
 export const POST = async (request: Request) => {
   try {
-    const fields = await readTokenEndpointForm(request);
-    if (
-      await isOAuthResourceTurnedOff(
-        getOAuthResourceOfClientParameter(fields.client_id),
-      )
-    )
+    const context = getLoginContext();
+    if (await context.isRemoteControlProgramTurnedOff())
       return temporarilyUnavailableResponse();
 
-    return tokenEndpointResponse(await handleTokenRequest(fields));
+    return tokenEndpointResponse(
+      await handleTokenRequest(context, await readTokenEndpointForm(request)),
+    );
   } catch (error) {
     return toTokenEndpointErrorResponse(error, "token");
   }
 };
-
-export const OPTIONS = () =>
-  corsPreflightResponse("POST, OPTIONS", "Content-Type");
