@@ -36,19 +36,25 @@ const getRedirectTarget = (redirectUri: string) => {
 };
 
 const renderTool = ({ name, title, description }: ToolCatalogEntry) =>
-  html`<li>
-    <label class="tool">
+  html`<li class="tool">
+    <label>
       <input
         type="checkbox"
         name="${ConsentField.EnabledTools}"
         value="${name}"
         checked
       />
-      <span>
-        <span>${title}</span>
-        <span class="muted">${description}</span>
-      </span>
+      ${title}
     </label>
+    <button
+      type="button"
+      class="info"
+      popovertarget="description_${name}"
+      aria-label="Beschreibung: ${title}"
+    >
+      i
+    </button>
+    <div id="description_${name}" class="popover" popover>${description}</div>
   </li>`;
 
 /** The box of a group turns off all its tools, without a script */
@@ -71,6 +77,9 @@ const renderGroup = ({ group, title, tools }: ToolCatalogGroup) =>
     </details>
   </div>`;
 
+const countTools = (toolGroups: readonly ToolCatalogGroup[]) =>
+  toolGroups.reduce((count, { tools }) => count + tools.length, 0);
+
 export const renderMcpConsent = (
   clientName: string,
   toolGroups: readonly ToolCatalogGroup[],
@@ -84,14 +93,20 @@ export const renderMcpConsent = (
         placeholder="${clientName}"
       />
     </label>
-    <fieldset>
-      <legend>Tools</legend>
+    <div>
+      <details>
+        <summary>
+          Tools
+          <span class="muted">(${countTools(toolGroups).toString()})</span>
+        </summary>
+        <div class="groups">${toolGroups.map(renderGroup)}</div>
+      </details>
       <p class="muted">
-        Die Anwendung kann nur die ausgewählten Tools nutzen. Du kannst die
-        Auswahl später in SAM in der App KI-Agenten ändern.
+        Am Anfang sind alle Tools ausgewählt. Die Anwendung kann nur die
+        ausgewählten Tools nutzen. Du kannst die Auswahl später in SAM in der
+        App KI-Agenten ändern.
       </p>
-      ${toolGroups.map(renderGroup)}
-    </fieldset>`;
+    </div>`;
 
 export const DESKTOP_COMPANION_CONSENT = html`<p>
     Mit deiner Erlaubnis kann der Desktop Companion:

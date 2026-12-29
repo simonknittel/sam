@@ -20,18 +20,21 @@ form{display:flex;flex-direction:column;gap:1rem}
 label{display:flex;flex-direction:column;gap:.25rem}
 input:not([type=checkbox]){width:100%;padding:.5rem .75rem;border:1px solid #525252;border-radius:.25rem;background:#171717;color:inherit;font:inherit}
 input[type=checkbox]{flex:none;width:1.25rem;height:1.25rem;margin:0;accent-color:#b92222;cursor:pointer}
-fieldset{margin:0;padding:0;border:0;min-width:0}
-fieldset>.muted{margin-bottom:.5rem}
-legend{padding:0;font-weight:700}
+.groups{padding:.5rem 0 .5rem 1rem}
 .group{display:flex;align-items:flex-start;gap:.75rem;padding:.3rem 0}
 .group>details{flex:1;min-width:0}
 summary{cursor:pointer;font-weight:700}
 summary:hover{color:#fff;text-decoration:underline}
 summary .muted{font-weight:400}
 .tools{list-style:none;margin:.75rem 0;padding:0;display:flex;flex-direction:column;gap:.75rem}
-.tool{flex-direction:row;align-items:flex-start;gap:.75rem;cursor:pointer}
-.tool .muted{display:block}
-.group:has(>input:not(:checked)) .tools{opacity:.4;pointer-events:none}
+.tool{display:flex;align-items:center;gap:.5rem}
+.tool>label{flex-direction:row;align-items:center;gap:.75rem;cursor:pointer}
+.info{flex:none;width:1.5rem;height:1.5rem;padding:0;border:1px solid #737373;border-radius:50%;background:none;color:#a3a3a3;font:inherit;font-size:.75rem;font-weight:700;line-height:1;cursor:pointer}
+.info:hover,.info:active{border-color:#fff;color:#fff}
+.popover{max-width:min(22rem,calc(100vw - 2rem));padding:.75rem 1rem;border:1px solid #525252;border-radius:.5rem;background:#262626;color:inherit;font-size:.875rem;line-height:1.5}
+/* Without it, the popover is in the center of the screen */
+@supports (position-area:bottom){.popover{inset:auto;margin:.25rem 1rem;position-area:bottom;position-try-fallbacks:flip-block}}
+.group:has(>input:not(:checked)) .tool>label{opacity:.4;pointer-events:none}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
 /* The list of the tools can be longer than the screen */
 form .actions{position:sticky;bottom:0;margin:0 -1rem -1rem;padding:1rem;border-radius:0 0 .5rem .5rem;background:#1c1313}
