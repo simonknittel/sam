@@ -264,7 +264,8 @@ export const env = createEnv({
     MEILISEARCH_DISABLE_MEANING: z.optional(z.enum(["1"])),
     /**
      * Base64-encoded PKCS#8 PEM of an ES256 (P-256) private key. It signs the
-     * embed tokens and the MCP access tokens, and both are disabled if unset.
+     * embed tokens, the connection tokens of the Remote Control Program and the
+     * access tokens of the desktop companion. All are disabled if unset.
      * For the generation and the reason for one key per environment, see
      * docs/development/setup-local-machine.md.
      */
@@ -279,11 +280,6 @@ export const env = createEnv({
      * each viewer would see it in the frame URL.
      */
     STATISTICS_GRAFANA_URL: z.optional(originUrlSchema),
-    /**
-     * Only for the Playwright stack. Never set it in a deployment: it weakens
-     * the SSRF protection of the document fetch (see docs/architecture/mcp-server.md).
-     */
-    OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS: z.optional(z.enum(["1"])),
     CARE_BEAR_SHOOTER_BUILD_URL: z.optional(z.url()),
     DOWNLOADS_BASE_URL: z.optional(z.url()),
     DOWNLOADS_BASE_URL_2: z.optional(z.url()),

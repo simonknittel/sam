@@ -1,10 +1,9 @@
 export { ACCESS_ERROR_TEXTS } from "./accessErrorTexts";
 export { ActionRefresh, createUseCaseAction } from "./createUseCaseAction";
-export { getRequestApiClient } from "./getApiClient";
+export { getApiClient, getRequestApiClient } from "./getApiClient";
 export {
   getApplicationContext,
   getApplicationUrls,
-  getMcpApplicationContext,
 } from "./getApplicationContext";
 export { getOptionalRequestActor, getRequestActor } from "./getRequestActor";
 export {
