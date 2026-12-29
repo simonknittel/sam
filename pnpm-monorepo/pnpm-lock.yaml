@@ -249,9 +249,15 @@ importers:
       '@sam-monorepo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@sam-monorepo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@sam-monorepo/infrastructure':
         specifier: workspace:*
         version: link:../../packages/infrastructure
+      '@sam-monorepo/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       fastify:
         specifier: 5.12.10
         version: 5.12.10
@@ -262,9 +268,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@sam-monorepo/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@testcontainers/postgresql':
         specifier: 12.2.3
         version: 12.2.3(bare-buffer@3.7.4)

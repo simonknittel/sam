@@ -1,4 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { SigningKey } from "@sam-monorepo/application";
 import {
   transformPermissionSetToPermissionString,
   type PermissionSet,
@@ -7,9 +8,7 @@ import { SignJWT } from "jose";
 import {
   DEFAULT_EMBED_TOKEN_LIFETIME_IN_SECONDS,
   DEFAULT_EMBED_TOKEN_QUERY_PARAMETER,
-  EMBED_TOKEN_ALGORITHM,
 } from "./constants";
-import type { EmbedSigningKey } from "./embedSigningKey";
 
 /** Sorted, so the same session always produces the same claim */
 export const collectEmbedPermissionStrings = (
@@ -27,7 +26,7 @@ export const collectEmbedPermissionStrings = (
   ].sort();
 
 interface SignEmbedTokenParameters {
-  readonly signingKey: EmbedSigningKey;
+  readonly signingKey: SigningKey;
   readonly issuer: string;
   readonly audience: string;
   /** `Citizen.id` */
@@ -70,7 +69,7 @@ export const signEmbedToken = async ({
      */
     permissions: permissionStrings,
   })
-    .setProtectedHeader({ alg: EMBED_TOKEN_ALGORITHM, kid: signingKey.keyId })
+    .setProtectedHeader({ alg: signingKey.algorithm, kid: signingKey.keyId })
     .setIssuer(issuer)
     .setAudience(audience)
     .setSubject(subject)

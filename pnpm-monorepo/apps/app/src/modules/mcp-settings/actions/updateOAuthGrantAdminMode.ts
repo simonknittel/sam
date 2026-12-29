@@ -7,10 +7,8 @@ import {
   toActor,
 } from "@/modules/application";
 import { isAdminModeActive } from "@/modules/auth/utils/isAdminModeActive";
-import {
-  setOwnGrantAdminMode,
-  setOwnGrantAdminModeInputSchema,
-} from "@sam-monorepo/application";
+import { setOwnGrantAdminModeInputSchema } from "@sam-monorepo/api-contract";
+import { setOwnGrantAdminMode } from "@sam-monorepo/application";
 import { refresh } from "next/cache";
 import * as z from "zod";
 

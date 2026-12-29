@@ -61,7 +61,7 @@ export const approveAuthorization = createAuthenticatedAction(
             await toActor(authentication.session),
             {
               ...validation,
-              customName: customName ?? null,
+              customName: customName || null,
               // A tool that a release removed after the page loaded does
               // not stop the consent
               disabledToolNames: disabledToolNames.filter(isCatalogToolName),

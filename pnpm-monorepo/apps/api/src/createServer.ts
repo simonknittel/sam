@@ -1,4 +1,3 @@
-import type { ApplicationContext } from "@sam-monorepo/application";
 import fastify, { type FastifyInstance } from "fastify";
 import {
   serializerCompiler,
@@ -7,29 +6,40 @@ import {
 import { createRequestAuthentication } from "./authentication.js";
 import { registerErrorHandling } from "./errorHandling.js";
 import { registerHealthRoute } from "./healthRoute.js";
-import { registerOpenApiDocument } from "./openApiDocument.js";
-import type { PendingWork } from "./pendingWork.js";
+import {
+  registerOpenApiDocument,
+  registerOpenApiRoute,
+} from "./openApiDocument.js";
+import {
+  registerPublicPaths,
+  type PublicPathsOptions,
+} from "./public/index.js";
 import { createRouteRegistration } from "./registerRoute.js";
+import { registerDesktopCompanionSignInRoutes } from "./routes/desktopCompanionSignIns.js";
+import { registerMcpGrantRoutes } from "./routes/mcpGrants.js";
 import { registerPenaltyEntryRoutes } from "./routes/penaltyEntries.js";
 import { registerTaskRoutes } from "./routes/tasks.js";
+import { registerZone, requireZones, Zone } from "./zones.js";
 
-export interface ServerOptions {
-  readonly context: ApplicationContext;
+/** Bounds a caller that sends its request slowly. The answer can take longer. */
+const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
+
+export interface ServerOptions extends PublicPathsOptions {
   readonly serviceCredential: string;
   readonly isHealthy: () => Promise<boolean>;
-  readonly pendingWork: PendingWork;
 }
 
 export const createServer = async ({
-  context,
   serviceCredential,
   isHealthy,
-  pendingWork,
+  ...publicPathsOptions
 }: ServerOptions): Promise<FastifyInstance> => {
-  const server = fastify();
+  const { context, pendingWork } = publicPathsOptions;
+  const server = fastify({ requestTimeout: REQUEST_TIMEOUT_MILLISECONDS });
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
 
+  requireZones(server);
   registerErrorHandling(server, context.log);
 
   let isStopping = false;
@@ -37,29 +47,38 @@ export const createServer = async ({
     isStopping = true;
   });
   server.addHook("onSend", async (_request, reply) => {
-    // The answers have personal data and depend on the user
-    reply.header("cache-control", "no-store");
+    // Most answers have personal data or depend on the user. The files for AI
+    // agents have the digests of each other, thus they must be equally new.
+    if (!reply.hasHeader("cache-control"))
+      reply.header("cache-control", "no-store");
     // Else the stop waits for the end of the keep-alive time (72 seconds) of
     // each connection that has a running request at the stop
     if (isStopping) reply.header("connection", "close");
   });
 
   await registerOpenApiDocument(server);
-  registerHealthRoute(server, isHealthy);
 
-  const authenticate = createRequestAuthentication({
-    context,
-    serviceCredential,
-  });
-  server.decorateRequest("actor", null);
-  await server.register(async (apiRoutes) => {
-    apiRoutes.addHook("onRequest", async (request) => {
+  await registerZone(server, Zone.FirstParty, (zone) => {
+    const authenticate = createRequestAuthentication({
+      context,
+      serviceCredential,
+    });
+    zone.decorateRequest("actor", null);
+    zone.addHook("onRequest", async (request) => {
       request.actor = await authenticate(request);
     });
 
-    const registerRoute = createRouteRegistration(apiRoutes, pendingWork);
+    const registerRoute = createRouteRegistration(zone, pendingWork);
     registerPenaltyEntryRoutes(registerRoute, context);
     registerTaskRoutes(registerRoute, context);
+    registerMcpGrantRoutes(registerRoute, context);
+    registerDesktopCompanionSignInRoutes(registerRoute, context);
+  });
+
+  await registerZone(server, Zone.Public, (zone) => {
+    registerHealthRoute(zone, isHealthy);
+    registerOpenApiRoute(zone);
+    registerPublicPaths(zone, publicPathsOptions);
   });
 
   await server.ready();

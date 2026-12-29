@@ -1,10 +1,8 @@
 "use server";
 
 import { createUseCaseAction } from "@/modules/application";
-import {
-  renameOwnGrant,
-  renameOwnGrantInputSchema,
-} from "@sam-monorepo/application";
+import { renameOwnGrantInputSchema } from "@sam-monorepo/api-contract";
+import { renameOwnGrant } from "@sam-monorepo/application";
 
 export const renameOAuthGrant = createUseCaseAction({
   name: "renameOAuthGrant",

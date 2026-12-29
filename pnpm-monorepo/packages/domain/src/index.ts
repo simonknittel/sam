@@ -535,6 +535,7 @@ export {
   wallTimeToInstant,
   type LocalDate,
 } from "./timeZone.js";
+export { resolvePublicUploadBaseUrl } from "./uploads/publicUploadBaseUrl.js";
 export { RoleImageAttribute } from "./uploads/roleImageAttribute.js";
 export * from "./uploads/uploadConstraints.js";
 export { decodeUploadFileName } from "./uploads/uploadFileName.js";

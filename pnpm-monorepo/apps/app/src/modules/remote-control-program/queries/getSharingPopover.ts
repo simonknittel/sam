@@ -2,6 +2,7 @@ import "server-only";
 
 import { getUnleashFlagForUser } from "@/modules/common/utils/getUnleashFlag";
 import { UNLEASH_FLAG } from "@/modules/common/utils/UNLEASH_FLAG";
+import type { DesktopCompanionSignIn } from "@sam-monorepo/api-contract";
 import {
   canSeeAnyRole,
   listOwnDesktopCompanionSignIns,
@@ -10,7 +11,6 @@ import {
   requireRemoteControlProgramUse,
   type Actor,
   type ApplicationContext,
-  type DesktopCompanionSignIn,
   type OwnShareGrant,
 } from "@sam-monorepo/application";
 

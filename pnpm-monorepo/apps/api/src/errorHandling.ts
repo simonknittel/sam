@@ -7,12 +7,17 @@ import {
   type Problem,
 } from "@sam-monorepo/api-contract/routes";
 import type { Logger } from "@sam-monorepo/application";
-import type { FastifyError, FastifyInstance, FastifyReply } from "fastify";
+import type {
+  FastifyError,
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+} from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { STATUS_CODES } from "node:http";
 import { UnauthenticatedError } from "./authentication.js";
 
-const isClientError = (
+export const isClientError = (
   error: unknown,
 ): error is FastifyError & { readonly statusCode: number } =>
   error instanceof Error &&
@@ -46,24 +51,41 @@ const toProblemOfRequest = (error: unknown): Problem | null => {
   return null;
 };
 
+/**
+ * Replaces the status of the instrumentation, which has the message of the
+ * error: the message of a database error can have the values of a query
+ */
+export const markSpanAsFailed = () => {
+  trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
+};
+
+export const logRequestFailure = (
+  log: Logger,
+  request: FastifyRequest,
+  error: unknown,
+) => {
+  log.error("A request failed", {
+    method: request.method,
+    // The pattern of the route: a path can have ids
+    route: request.routeOptions.url,
+    error,
+  });
+};
+
 const sendProblem = (reply: FastifyReply, problem: Problem) =>
   reply.code(problem.status).type(PROBLEM_CONTENT_TYPE).send(problem);
 
-/** Each error of the service is a problem (RFC 9457) without internal details */
+/**
+ * Each error is a problem (RFC 9457) without internal details. The public paths
+ * replace the handler of the errors (`registerPublicErrorHandling()`).
+ */
 export const registerErrorHandling = (server: FastifyInstance, log: Logger) => {
   server.setErrorHandler(async (error, request, reply) => {
-    // Replaces the status of the instrumentation, which has the message of the
-    // error: the message of a database error can have the values of a query
-    trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
+    markSpanAsFailed();
 
     let problem = toProblem(error) ?? toProblemOfRequest(error);
     if (!problem) {
-      log.error("A request failed", {
-        method: request.method,
-        // The pattern of the route: a path can have ids
-        route: request.routeOptions.url,
-        error,
-      });
+      logRequestFailure(log, request, error);
       problem = createProblem(
         ProblemCode.InternalError,
         "The service cannot answer the request",

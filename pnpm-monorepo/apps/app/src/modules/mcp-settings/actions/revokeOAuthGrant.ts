@@ -1,10 +1,8 @@
 "use server";
 
 import { createUseCaseAction } from "@/modules/application";
-import {
-  revokeOwnGrant,
-  revokeOwnGrantInputSchema,
-} from "@sam-monorepo/application";
+import { revokeOwnGrantInputSchema } from "@sam-monorepo/api-contract";
+import { revokeOwnGrant } from "@sam-monorepo/application";
 
 export const revokeOAuthGrant = createUseCaseAction({
   name: "revokeOAuthGrant",

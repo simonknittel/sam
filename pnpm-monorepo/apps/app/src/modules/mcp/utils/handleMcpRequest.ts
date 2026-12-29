@@ -1,10 +1,11 @@
 import "server-only";
 
 import { env } from "@/env";
+import { getMcpApplicationContext } from "@/modules/application";
 import { log } from "@/modules/logging";
 import { createMcpRequestHandler } from "@sam-monorepo/mcp";
 
-export const handleMcpRequest = createMcpRequestHandler({
+const handler = createMcpRequestHandler({
   serverVersion: String(env.RELEASE_NUMBER ?? "development"),
   onerror: (error) => {
     // The SDK also calls it for each request that it refuses, for example a
@@ -14,4 +15,16 @@ export const handleMcpRequest = createMcpRequestHandler({
       reason: error.message,
     });
   },
+  createGrantContext: getMcpApplicationContext,
 });
+
+export const handleMcpRequest = async (request: Request) => {
+  const authentication = await handler.authenticate(
+    getMcpApplicationContext(),
+    request,
+  );
+
+  return authentication instanceof Response
+    ? authentication
+    : handler.handle(request, authentication);
+};

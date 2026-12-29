@@ -63,6 +63,10 @@ export {
   type PusherRealtimeServerOptions,
 } from "./realtime/createPusherRealtimeServer.js";
 export {
+  getPusherServerAddress,
+  type PusherServerSettings,
+} from "./realtime/getPusherServerAddress.js";
+export {
   createRelayClient,
   type RelayClientOptions,
 } from "./relay/createRelayClient.js";
@@ -84,6 +88,12 @@ export {
 export { createMeilisearchSearchEngine } from "./search/createMeilisearchSearchEngine.js";
 export { createMeilisearchSearchIndex } from "./search/createMeilisearchSearchIndex.js";
 export type { MeilisearchIndexOptions } from "./search/meilisearchIndexes.js";
+export { createRemoteKeySet } from "./signing/createRemoteKeySet.js";
+export { createSigningKeyReader } from "./signing/createSigningKeyReader.js";
+export {
+  createConfiguredS3Storage,
+  type S3StorageSettings,
+} from "./storage/createConfiguredS3Storage.js";
 export {
   createS3Client,
   type S3ClientOptions,
