@@ -5,10 +5,7 @@ title: KI-Clients neu verbinden
 kind: change
 apps:
   - ai-agents
-tracked: true
-requires_permission:
-  resource: mcp
-  action: use
+tracked: false
 ---
 
 Der MCP-Server von SAM hat eine neue Adresse bekommen. Wenn du Claude, ChatGPT oder einen anderen KI-Client mit SAM nutzt, musst du ihn deshalb einmal neu verbinden:
