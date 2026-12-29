@@ -2,7 +2,7 @@
 
 ## 1. Set up a PostgreSQL database
 
-Create a database for each environment. The server must have:
+Create the production database. The server must have:
 
 1. PostgreSQL 18 with TimescaleDB in the community edition, like the image of the `psql` service in [compose.yml](../../compose.yml). The Apache 2 edition (the image tags with `-oss`) has no compression and no continuous aggregates.
 2. `timescaledb` in `shared_preload_libraries` (a change needs a restart of the server), and `timescaledb.telemetry_level = off`.
