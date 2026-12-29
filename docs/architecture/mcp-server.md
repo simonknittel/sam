@@ -7,7 +7,9 @@ permissions of the user who connects the client.
 
 The server supports only the protocol revision 2026-07-28. It is stateless:
 it has no sessions, no subscriptions and no prompts. Its only resources are
-the files of its skills.
+the files of its skills. For the location of its code, see
+[Code structure](./code-structure.md). To add a tool or a skill, see
+[Extend the features](../development/extending-features.md#add-an-mcp-tool).
 
 ## Connect a client
 
@@ -16,15 +18,12 @@ clearance of the app (a confirmed email, `login;manage` and the Discord
 two-factor authentication that some permissions require) gate the whole
 server: the consent page, the app KI-Agenten, the token endpoint and each
 request with an access token. Only the removal of access stays open without
-`mcp;use`: a user can always disconnect a client and deny a consent. Each
-user with it finds the URL and the steps for the supported clients in the
-app KI-Agenten (`/app/ai-agents`), also for the Claude plugin and the skills
-(see [Files for AI agents](#files-for-ai-agents)). In the same app, the user names and disconnects
-clients and disables tools for each client. A client opens the consent page
-`/app/oauth/authorize` of SAM; the user signs in to SAM if necessary, can
-give the client a name and disable tools, and allows the access. The app
-KI-Agenten shows only the clients of the MCP server, not the desktop
-companion (see [Resources](#resources)).
+`mcp;use`: a user can always disconnect a client and deny a consent.
+
+The app KI-Agenten (`/app/ai-agents`) gives the URL and the steps for the
+supported clients. In this app, the user also names and disconnects clients and
+disables tools for each client. It shows only the clients of the MCP server,
+not the desktop companion (see [Resources](#resources)).
 
 ## OAuth design
 
@@ -37,9 +36,7 @@ app.
   pre-registered clients. Exception: the authorization server knows the
   document of the desktop companion from its code and does not fetch it
   (decision 35 of the [Remote Control Program](./remote-control-program/README.md#decisions)).
-  Thus the local stack works with `http://localhost` without
-  `OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS`. The app serves the same
-  document on the client id.
+  The app serves the same document on the client id.
 - **Grant:** the authorization code grant with PKCE (`S256` only). Each
   consent makes a new grant (a "connected client" in the app KI-Agenten). The tool
   settings and the name belong to the grant. The grant keeps the user agent
@@ -63,13 +60,8 @@ app.
   get becomes invalid: its later use revokes the grant. Each other reuse
   revokes the grant. This applies to all clients.
 - **Scope:** one scope for each resource (see [Resources](#resources)).
-  A grant gets only the scope of its resource: a scope of the other
-  resource has no effect, and an unknown scope gives `invalid_scope`.
-  `offline_access` has no effect.
-- **Cleanup:** each night, the midnight automations Lambda deletes expired
-  codes, expired refresh tokens, grants without a token (for example after
-  an abandoned authorization) and cached client metadata documents that
-  expired more than 24 hours ago.
+- **Cleanup:** each night, `midnight-automations` deletes the expired codes,
+  tokens, grants without a token and cached client metadata documents.
 - **Permissions:** the own roles of the user. Admin mode is off. An admin
   can enable admin mode for one MCP client in the app KI-Agenten. The
   desktop companion never has admin mode.
@@ -114,13 +106,7 @@ Endpoints:
 | `/api/mcp`                                                           | The MCP endpoint (`POST` only)                                                             |
 | `/api/remote-control-program/connection-token`                       | The connection tokens of the runtimes (`POST` only)                                        |
 
-## Configuration
-
-| Variable                                   | Effect                                                                                                                                                                                                |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EMBED_JWT_PRIVATE_KEY`                    | Necessary for the tokens. Without it, the consent page refuses the access and the token endpoint answers `503`. See [Set up the local machine](../development/setup-local-machine.md#embedded-app-authentication). |
-| `APP_BASE_URL`                             | The issuer of the tokens. The URLs of the resources and the client id of the desktop companion start with this URL. Each environment is its own issuer.                                               |
-| `OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS` | `1` permits client ids with plain HTTP on a loopback host. Only the Playwright stack sets it. Never set it in a deployment: it weakens the SSRF protection of the document fetch.                     |
+## Kill switches
 
 Each resource has a kill switch (see [Resources](#resources)). While it
 is on, the token endpoint answers `503` to the clients of the resource,
@@ -132,48 +118,8 @@ the files for AI agents stay available.
 
 Use the standard strategy for all users on these flags. The MCP endpoint
 and the OAuth endpoints have no session, thus a strategy for some users
-does not apply to them. When Unleash is not available, the flags are off,
-like all flags of the app: the kill switches do not work during an Unleash
-outage.
-
-## Tests
-
-A real client id is an HTTPS URL on the internet. The Playwright stack
-cannot use such a URL. Thus the stack sets
-`OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS=1`, and a local HTTP server of the
-test worker serves the CIMD document of the test client, with loopback
-redirect URIs. The tests then do the consent in the browser, exchange the
-code with `fetch` and call the MCP endpoint with the MCP client SDK. The
-tests of the desktop companion need no document server, because the app
-knows its document.
-
-## Rules for tools
-
-The tests of `packages/mcp` do not check these rules:
-
-- **No full email address in an output.** The model of the client reads
-  each output. Use `redactEmailAddress()` for a field and
-  `redactEmailAddressesInJson()` for stored JSON (`packages/domain`).
-- **One tool for a pair of opposite operations.** Add and remove, sign up
-  and cancel, or mark as read and mark as unread are one tool with an
-  `action` parameter (example: `update_event_participants`), not two tools.
-- **The audit event type of a read tool has no "MCP" in its name**
-  (example: `CITIZENS_LISTED`). The web app can write the same type for the
-  same read.
-- **An error tells how to correct the input.** A wrong input changes
-  nothing, and its error gives all problems at once. For a large input (for
-  example the document of a Game MFD dashboard), give each problem with its
-  position in the `details` of the `ValidationError` of the use case. The
-  server adds them to the error of the tool. The web app shows only the
-  message.
-
-## Changes of the tools
-
-A client can keep the list of the tools from its connection. After a release that
-changes the output schema of a tool, such a client refuses the results of the
-tool ("Structured content does not match the tool's output schema") until it
-connects again. The server works correctly then: connect the client again before
-you examine the release.
+does not apply to them. When Unleash is not available, the flags are off:
+the kill switches do not work during an Unleash outage.
 
 ## Skills
 
@@ -184,16 +130,11 @@ gives their files. The skills teach a model the concepts of SAM. All users
 get the same skills. The server instructions name the skills, thus a client
 without the extension can read them as resources.
 
-The skills are in `packages/mcp/src/skills`. Write a skill in English and
-keep it short: give the concepts, the processes and the rules of an app that
-the tool descriptions do not give, not each field or option. A description
-has at most 200 characters, because Claude.ai refuses a longer one on upload.
-
 ## Files for AI agents
 
-Few clients support the Skills extension (in 2026-11, no Claude client and
-no Codex, see the [client matrix](https://modelcontextprotocol.io/extensions/client-matrix)).
-Thus the app also serves the skills and the MCP server as files.
+Few clients support the Skills extension (see the
+[client matrix](https://modelcontextprotocol.io/extensions/client-matrix)). Thus
+the app also serves the skills and the MCP server as files.
 `packages/mcp` makes them from the same skills.
 
 | Path                                     | Content                                                                                                                                                      |
@@ -209,9 +150,3 @@ Thus the app also serves the skills and the MCP server as files.
   timestamp). The plugin has no version, thus Claude Code uses the SHA-256
   digest of the archive as the version. The marketplace and the index give
   the digests of the archives.
-
-## Code layout
-
-The code of the MCP server and of the OAuth server is in the packages
-`application` and `mcp` and in the adapter modules of the Next.js app. See
-[Code structure](./code-structure.md).

@@ -1,11 +1,11 @@
 # Architecture
 
-The architecture and the systems of SAM. The guides for the work on the repository are in [docs/development](../development/README.md).
+The architecture and the systems of SAM. For the guides for the work on the repository, see [Development](../development/README.md).
 
 ## Overview
 
 - [Systems](./systems.md): the systems that SAM consists of, their responsibilities and their connections.
-- [Code structure](./code-structure.md): the hosts and the packages of the monorepo, the dependency rule, and the location of new code.
+- [Code structure](./code-structure.md): the hosts and the packages of the monorepo, and the dependency rule.
 
 ## Access
 
@@ -16,9 +16,9 @@ The architecture and the systems of SAM. The guides for the work on the reposito
 
 ## Features
 
-- [Game MFD](./game-mfd.md): the dashboards with the live data of the game, and how to add a value, a control or a widget.
-- [MCP Server](./mcp-server.md): the OAuth design, the configuration, the rules for tools and the files for AI agents.
-- [Notifications and reminders](./notifications.md): how to add a notification kind or a reminder.
+- [Game MFD](./game-mfd.md): the dashboards with the live data of the game and the actions.
+- [MCP Server](./mcp-server.md): the OAuth design, the resources, the kill switches and the files for AI agents.
+- [Notifications and reminders](./notifications.md): the definitions, the recipients and the delivery.
 - [Remote Control Program](./remote-control-program/README.md): the connection between the game client and SAM, with the runtimes, the relay, the access layers and the consumers.
-- [Search](./search.md): the search index, its permissions, and how to add a type of content.
-- [Settings](./settings.md): the registry of the settings, their scopes, and how to add a setting.
+- [Search](./search.md): the search index, its permissions and the two kinds of hits.
+- [Settings](./settings.md): the registry of the settings and their scopes.

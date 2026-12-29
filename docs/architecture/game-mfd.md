@@ -2,7 +2,7 @@
 
 The Game MFD (`/app/game-mfd`) shows the live data of the own game as the instruments of a spaceship, and sends actions to the game. Its group widgets also show the live data of other citizens who share it with the viewer, and send actions to their games. A user builds dashboards from widgets, saves more than one, and shares them. It is a control UI of the [Remote Control Program](./remote-control-program/README.md), which gives the data and applies the actions.
 
-This document tells how the parts of the system work together, and how to extend it. The details are in the comments of the code.
+To add a value, a control or a widget, see [Extend the Game MFD](../development/extending-game-mfd.md).
 
 ## Terms
 
@@ -62,7 +62,7 @@ flowchart TB
 
 | Part | Responsibility |
 | - | - |
-| Values | Each value that a widget can show (a number, a flag, a warning lamp, a text, a word for a code of the game, or a moment): its name, its path in the state, its unit, its maximum and how to read it from a state. The editor shows the path below the German name. The names and units follow the official SDK. |
+| Values | Each value that a widget can show: its name, its path in the state, its unit, its maximum and how to read it from a state. The names and units follow the official SDK. |
 | Widget catalog | For each type of widget: its sizes, the states that it needs and the kind of its settings. The schema of the document, the states to watch, the editor and the MCP tools use it. |
 | Document | The schema and the rules between the elements, for example no overlap. A problem names its position and tells what is allowed, thus an AI agent can correct a document. |
 | Use cases | The access rules, the limits, the conflict check and the system log. The app and the MCP server call the same use cases. |
@@ -79,7 +79,7 @@ flowchart TB
 4. The rule for old data applies to each citizen alone: no action to a citizen with old data leaves the browser. With old own data, the tiles lose their colors and the widgets show the age. While no live data of the own game arrives, a banner in the center of the dashboard tells the reason. It covers the widgets behind it, thus the user can close it. It comes back when the state of the connection changes. The group widgets do not change with old own data: the slot of each citizen shows the state of this citizen, and loses its colors with old data.
 5. In the main menu and in a loading screen, the last values of the player and the ship are still current for the relay, but no longer correct. The runtime of the citizen gives the widgets no value then, and no action to this citizen leaves the browser.
 
-The actions that destroy something (`isDestructiveGameAction()`) need a long press in the view.
+The actions that destroy something need a long press in the view.
 
 ### Automatic pages
 
@@ -89,15 +89,14 @@ With the automatic switching, the dashboard opens the page for the situation of 
 
 ## Group widget
 
-The group widget shows the same cells for each citizen of a list. A gauge cell shows a value, and an action cell sends an action. [Decision 76](./remote-control-program/README.md#decisions) of the Remote Control Program gives the rules for the access and the traffic.
+The group widget shows the same cells for each citizen of a list. A gauge cell shows a value, and an action cell sends an action. [Decision 76](./remote-control-program/README.md#decisions) of the Remote Control Program gives the rules for the traffic.
 
-- **Sources:** each citizen who shares with the viewer, only the online citizens, only the citizens on the shard of the viewer, or a selection. An option adds the viewer as the first citizen. The sources other than the selection sort by the name, and the selection keeps its order. A widget lists a maximum of `MAXIMUM_DASHBOARD_GROUP_ENTRIES` citizens, the viewer included. One function gives the citizens of a widget for the view and for the editor (`listGroupEntries()`).
-- **Candidates:** the server gives the citizens who share with the viewer (`listGameMfdGroupCandidates()`). The stored states tell who is online and who is on the shard of the viewer. The view reads the list again at an interval. Without a known own shard, the source "same shard" shows NO SHARD.
+- **Sources:** each citizen who shares with the viewer, only the online citizens, only the citizens on the shard of the viewer, or a selection. An option adds the viewer. The stored states tell who is online and who is on the shard of the viewer.
 - **No access:** a selected citizen without a valid live grant for the viewer shows NO ACCESS. A value without a grant shows like a value that the game does not give. A key without a grant for its action shows a lock and sends nothing.
-- **Watch:** a second consumer client watches only the shown citizens of the open page. The own watch also has the states of the group cells, because a list can contain the viewer.
-- **Runtime of each citizen:** the view gives each group widget its citizens (`DashboardGroups`), and each citizen gets a runtime with the interface of the own runtime (`createCitizenRuntime()`). The editor and the previews give sample citizens. Thus the gauges and the action keys work in a cell without a change, and old data, the main menu and the refused actions apply to each citizen alone (see [Flow of the data](#flow-of-the-data)). The viewer in a list uses the own runtime.
-- **Scaling:** the design size depends only on the layout: rows, cards, columns or tiles. Each citizen and the ALL entry get an equal slot. The grid of the cards and the tiles has the number of columns and rows that gives the largest slots in the proportions of the widget. Of grids with nearly the same slot size, the grid with the slot proportions nearest to the design of the slot wins. It uses the size of the widget in the document. Thus a resize of the widget can change the arrangement of the slots, but not the layout. The content of a slot scales to the slot like a widget to its tile: the smaller side gives the scale. Thus more citizens make each slot smaller, but do not change the layout, and all citizens always fit.
-- **ALL:** an option adds an ALL entry with a key for each action cell. The targets of a key are the listed citizens for whom a single key of the action works: a grant names the action, the game of the citizen is live, and the state of the citizen does not show that a vehicle action has no vehicle. A press sends one request to each target. A key that toggles a known state sends one position to all targets: off when all targets have it on, else on. For this key, a citizen with an unknown position is not a target, because its toggle is a guess. A target with the wanted position gets no request. The key is lit when all targets with a known position have the position of its action. The key shows the number of the targets and of the listed citizens. One message tells how many requests did not succeed. A destructive action also needs the long press there.
+- **Watch:** a second consumer client watches only the shown citizens of the open page.
+- **Runtime of each citizen:** each citizen gets a runtime with the interface of the own runtime. Thus the gauges and the action keys work in a cell without a change, and old data, the main menu and the refused actions apply to each citizen alone.
+- **Scaling:** each citizen gets an equal slot, and all citizens always fit. A resize or more citizens can change the arrangement and the size of the slots, but not the layout.
+- **ALL:** an option adds an entry with a key for each action cell. A press sends one request to each citizen for whom a single key of the action works. A key that toggles a known state sends one position to all targets: off when all targets have it on, else on. A citizen with an unknown position is not a target of this key, because its toggle is a guess.
 
 ## Document
 
@@ -118,53 +117,7 @@ The Game MFD has no permission for its use: each citizen who can use the Remote 
 - The button that ends the fullscreen covers the top right corner for 3 seconds. On a phone, this can be the key AUTO of the page switcher.
 - In the editor, a swipe that starts on a widget does not scroll the page, because it moves the widget.
 - The MCP catalog gives an action only with the name of the game, and a template without its widgets.
-- The group widgets know only the citizens of the friend list of the viewer: a maximum of `MAXIMUM_WATCHED_OWNERS` minus one, sorted by the handle. With more citizens who share with the viewer, the sources "online" and "same shard" do not find the others, and a selected citizen after them shows NO ACCESS.
-
-## How to extend it
-
-The catalogs are records over an enum or over the names of the actions. Thus the type check reports each catalog without an entry. It cannot report the steps with the mark (no type check).
-
-### A new value
-
-1. Make sure that the state of the Remote Control Program contains the value (see [Capabilities](./remote-control-program/README.md#capabilities)). The meaning of a value comes from the official documentation and the SDK, not from recordings alone.
-2. Add the entry to `GAUGE_FIELDS` in the domain package. Each field of a state needs an entry, and a test reports a missing one. A new unit also needs its text in `formatGaugeNumber.ts`.
-3. Add its label to `GAUGE_PRESENTATIONS` in the app, and for a text possibly a shorter form (`formatText`). A code needs its words (`codeTexts`) and a moment its format (`formatTime`), and a test reports a missing one. When it has limits, add them to `liveStatus.ts` of the module `remote-control-program`, and let `GAUGE_PRESENTATIONS` use them. Add its German name and its group for the editor to `GAUGE_FIELD_TEXTS`.
-4. Give it a value in `sampleStates.ts`, else the editor shows it without data (no type check for an optional value).
-
-The free gauge, the editor and the MCP catalog then offer the value. Each widget can use it.
-
-### A new control
-
-1. Add the entry to `GAME_CONTROLS` in the app: the reader of its state and its actions. The label and the icon come from the value or the action.
-2. Add its id to the list of the control panel that shows it (no type check).
-
-An action key with one of its actions then shows the state without a change.
-
-### A new action of the game
-
-1. Add the action to `GAME_ACTIONS` in the domain package.
-2. Add its label and its icon to `GAME_ACTION_PRESENTATIONS`, and its German name for the editor to `GAME_ACTION_TEXTS`.
-3. When the action destroys something, add it to `DESTRUCTIVE_GAME_ACTION_NAMES` (no type check), and its effect to `DESTRUCTIVE_ACTION_TEXTS`.
-4. When an action of a new category also works on foot, add the category to `PLAYER_ACTION_CATEGORIES` (no type check).
-
-### A new widget
-
-1. Add the type and its entry to `DASHBOARD_WIDGETS` in the domain package.
-2. Write the component from gauges, controls and HUD components. Use the helper that fits its data (`defineVehicleWidget()`, `defineVitalsWidget()`, `defineStateWidget()`), thus the component never sees a missing value. Arrange the content for the default size of the catalog, or give a different design size. Do not read the width and the height of the widget (no type check).
-3. Register it in `WIDGETS` in the app, and add its description for the editor.
-4. Examine it in the smallest size, in a size with other proportions, with each spacing, without data and with old data. The editor shows it with sample data, thus no game is necessary.
-
-A new kind of settings also needs its schema in the document, its start values in `createDefaultWidget()`, its fields in the editor and its description in the MCP catalog. When the settings select the states of the widget (like the gauge and the group widget), add the rule to `getWidgetCapabilityIds()` in the document (no type check).
-
-### A new look, situation or template
-
-- **Accent color or spacing**: a member of the enum, and its entry in `ACCENT_COLORS` or `TILE_MARGINS`. The database needs no migration. An accent color can give the values a tone of their own (`valueTone`): red values look like a warning.
-- **Situation**: a member of the enum, its rule in `getDashboardSituation()` (no type check), and its label for the editor.
-- **Template**: an entry in `DASHBOARD_TEMPLATES`, and its German texts in the app. The guide of the app shows the templates in a picture (no type check).
-
-### A new source of data
-
-Implement the interface `DashboardRuntime`, for example for the replay of a flight. Also give the group widgets their citizens (`DashboardGroups`), else they show an error (no type check). The widgets need no change.
+- The group widgets know only the citizens of the friend list of the viewer, which has a maximum (`MAXIMUM_WATCHED_OWNERS`). The citizens above it show NO ACCESS or are missing.
 
 ## Location in the repository
 

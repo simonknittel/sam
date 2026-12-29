@@ -22,8 +22,8 @@ import {
 } from "./notificationKind.js";
 
 /**
- * To add a kind, see "How to add a notification kind" in
- * `docs/architecture/notifications.md`
+ * To add a kind, see "Add a notification kind" in
+ * `docs/development/extending-features.md`
  */
 export const NOTIFICATION_DEFINITIONS = {
   ...CAREER_NOTIFICATIONS,

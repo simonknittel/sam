@@ -75,6 +75,7 @@ The integration tests (`*.integration.test.ts`) run against a Postgres testconta
 
 ## Add a feature
 
-1. Add `src/<feature>/<useCase>.ts` with the input schema, the output type and the use case. Export them from the barrel `src/<feature>/index.ts`. The package index re-exports the barrel.
-2. Next.js app: the composition root is `apps/app/src/modules/application`. A server action parses the `FormData` with the schema, calls the use case with `getApplicationContext()` and `await toActor(authentication.session)`, keeps its `refresh()`, and maps the errors with `mapApplicationErrorToActionResponse()` and the texts of the feature. An action of the standard shape uses `createUseCaseAction()` of the composition root. Pages and queries get the actor with `getRequestActor()` and map the errors with `throwApplicationErrorForPage()`. tRPC procedures call the read use cases with `toActor(ctx.session)`.
-3. MCP server: add a tool that shows the input schema and calls the use case.
+1. Put the pure rules that more than one host can use into `domain`.
+2. Add `src/<feature>/<useCase>.ts` with the input schema, the output type and the use case. Export them from the barrel `src/<feature>/index.ts`. The package index re-exports the barrel.
+3. Next.js app: the composition root is `apps/app/src/modules/application`. A server action parses the `FormData` with the schema, calls the use case with `getApplicationContext()` and `await toActor(authentication.session)`, keeps its `refresh()`, and maps the errors with `mapApplicationErrorToActionResponse()` and the texts of the feature. An action of the standard shape uses `createUseCaseAction()` of the composition root. Pages and queries get the actor with `getRequestActor()` and map the errors with `throwApplicationErrorForPage()`. tRPC procedures call the read use cases with `toActor(ctx.session)`.
+4. MCP server: [add a tool](../../../docs/development/extending-features.md#add-an-mcp-tool) that shows the input schema and calls the use case.
