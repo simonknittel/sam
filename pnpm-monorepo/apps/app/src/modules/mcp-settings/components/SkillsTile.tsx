@@ -3,19 +3,18 @@ import { ClientSteps } from "./ClientSteps";
 import { CopyableCode } from "./CopyableCode";
 import { DownloadLink } from "./DownloadLink";
 
-interface SkillArchiveLink {
-  readonly fileName: string;
-  readonly url: string;
-}
-
 interface Props {
   readonly className?: string;
   /** `npx skills add` finds the skills at this URL */
   readonly skillsUrl: string;
-  readonly skillArchives: readonly SkillArchiveLink[];
+  readonly skillArchiveUrls: readonly string[];
 }
 
-export const SkillsTile = ({ className, skillsUrl, skillArchives }: Props) => {
+export const SkillsTile = ({
+  className,
+  skillsUrl,
+  skillArchiveUrls,
+}: Props) => {
   /** `agent` is a name of the agent list of `npx skills` */
   const getSkillsCommand = (agent: string) =>
     `npx skills add ${skillsUrl} -a ${agent} -g`;
@@ -32,12 +31,9 @@ export const SkillsTile = ({ className, skillsUrl, skillArchives }: Props) => {
           SAM.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
-          {skillArchives.map((skillArchive) => (
-            <li key={skillArchive.fileName}>
-              <DownloadLink
-                href={skillArchive.url}
-                fileName={skillArchive.fileName}
-              />
+          {skillArchiveUrls.map((url) => (
+            <li key={url}>
+              <DownloadLink url={url} />
             </li>
           ))}
         </ul>

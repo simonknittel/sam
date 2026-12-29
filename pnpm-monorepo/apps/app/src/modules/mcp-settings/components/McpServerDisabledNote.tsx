@@ -1,12 +1,14 @@
 import Note from "@/modules/common/components/Note";
-import { isMcpServerDisabled } from "@/modules/oauth/utils/isMcpServerDisabled";
+import { getUnleashFlag } from "@/modules/common/utils/getUnleashFlag";
+import { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 
 /**
  * The pages of the app stay available while the kill switch is on: they only
  * manage the settings and give the files
  */
 export const McpServerDisabledNote = async () => {
-  if (!(await isMcpServerDisabled())) return null;
+  if (!(await getUnleashFlag(KillSwitchUnleashFlag.DisableMcpServer)))
+    return null;
 
   return (
     <Note

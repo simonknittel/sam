@@ -2,8 +2,6 @@
 
 import { runAction } from "@/modules/actions/utils/runAction";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
-import { SettingInputName } from "@/modules/settings/utils/settingFormData";
-import { getSettingFamilyKey, SettingFamily } from "@sam-monorepo/domain";
 import { startTransition, useOptimistic, type ChangeEvent } from "react";
 import { updateMcpToolSetting } from "../actions/updateMcpToolSetting";
 
@@ -29,12 +27,9 @@ export const McpToolSwitch = ({
     const enabled = event.target.checked;
 
     const formData = new FormData();
-    formData.set(
-      SettingInputName.Key,
-      getSettingFamilyKey(SettingFamily.McpTool, toolName),
-    );
-    formData.set(SettingInputName.Value, String(enabled));
-    formData.set(SettingInputName.OAuthGrantId, grantId);
+    formData.set("grantId", grantId);
+    formData.set("toolName", toolName);
+    formData.set("enabled", String(enabled));
 
     startTransition(async () => {
       setOptimisticIsEnabled(enabled);

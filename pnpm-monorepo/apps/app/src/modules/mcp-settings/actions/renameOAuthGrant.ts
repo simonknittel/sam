@@ -2,12 +2,16 @@
 
 import { createUseCaseAction } from "@/modules/application";
 import { renameOwnGrantInputSchema } from "@sam-monorepo/api-contract";
-import { renameOwnGrant } from "@sam-monorepo/application";
+import { renameOwnGrantRoute } from "@sam-monorepo/api-contract/routes";
 
 export const renameOAuthGrant = createUseCaseAction({
   name: "renameOAuthGrant",
   schema: renameOwnGrantInputSchema,
-  useCase: renameOwnGrant,
+  apiRequest: (api, { grant_id, custom_name }) =>
+    api.request(renameOwnGrantRoute, {
+      params: { grant_id },
+      body: { custom_name },
+    }),
   parseFormData: (formData) => ({
     grant_id: formData.get("grantId"),
     custom_name: formData.get("customName"),
