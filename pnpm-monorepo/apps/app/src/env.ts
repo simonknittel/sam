@@ -67,6 +67,16 @@ const isOriginUrl = (value: string) => {
   return !username && !password && pathname === "/" && !search && !hash;
 };
 
+const originUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .check(
+    z.refine(isEncryptedOrLoopbackUrl, "must use https unless it is loopback"),
+    z.refine(
+      isOriginUrl,
+      "must be an origin, without a path, a query, a fragment or user information",
+    ),
+  );
+
 /**
  * The server reads all settings when it starts, thus one build works for each
  * environment. Give a setting to the browser through the props of a server
@@ -194,6 +204,15 @@ export const env = createEnv({
       process.env.NODE_ENV === "production"
         ? internalUrlSchema
         : z._default(internalUrlSchema, "http://localhost:5230"),
+    /** The public addresses of the API service and of the login service */
+    API_PUBLIC_URL:
+      process.env.NODE_ENV === "production"
+        ? originUrlSchema
+        : z._default(originUrlSchema, "http://localhost:5230"),
+    AUTH_PUBLIC_URL:
+      process.env.NODE_ENV === "production"
+        ? originUrlSchema
+        : z._default(originUrlSchema, "http://localhost:5240"),
     /**
      * Shared secret with the API service. It identifies the app, see
      * docs/development/setup-test-and-production.md
@@ -259,20 +278,7 @@ export const env = createEnv({
      * it with the path of the dashboard. User information is refused, because
      * each viewer would see it in the frame URL.
      */
-    STATISTICS_GRAFANA_URL: z.optional(
-      z
-        .url({ protocol: /^https?$/ })
-        .check(
-          z.refine(
-            isEncryptedOrLoopbackUrl,
-            "must use https unless it is loopback",
-          ),
-          z.refine(
-            isOriginUrl,
-            "must be an origin, without a path, a query, a fragment or user information",
-          ),
-        ),
-    ),
+    STATISTICS_GRAFANA_URL: z.optional(originUrlSchema),
     /**
      * Only for the Playwright stack. Never set it in a deployment: it weakens
      * the SSRF protection of the document fetch (see docs/architecture/mcp-server.md).

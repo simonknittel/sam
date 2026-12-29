@@ -41,6 +41,9 @@ export const REMOTE_CONTROL_PROGRAM_RESOURCE_PATH =
 export const REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH =
   "/remote-control-program";
 
+/** The route of the connection tokens at the API service */
+export const REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH = `${REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH}/connection-token`;
+
 /** RFC 9728 section 3.1: the well-known path with the path of the resource */
 export const REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}`;
 
