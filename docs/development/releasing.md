@@ -1,6 +1,6 @@
 # Releases
 
-There is a single branch (`main`). A push to `main` alone never changes production:
+A push to `main` alone never changes production:
 
 - The app goes live only when you pin its new image in the deployment of the server (see [Release workflow](#release-workflow)). The same applies to the [collab server](#collab-server) and the [relay service](#relay-service).
 - Only the [Release workflow](../../.github/workflows/release.yml) deploys the Lambda functions. As an alternative, start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) manually.
@@ -9,14 +9,12 @@ There is a single branch (`main`). A push to `main` alone never changes producti
 
 The [Release workflow](../../.github/workflows/release.yml) makes each release. First, it gives the release the next release number and creates the Git tag and the GitHub release `release-<number>` on the commit. The app shows the number and the short commit SHA in the footer of the dashboard. If this job fails, the workflow stops before it changes production. Then it runs two jobs in parallel:
 
-- Deploy the Lambda functions to AWS
+- Deploy the Lambda functions to the environment `test`, which is also production (see [Set up AWS](./setup-test-and-production.md#5-set-up-aws))
 - Build the image of the app (`ghcr.io/simonknittel/sam-app`), and push it to ghcr.io with the tags `latest` and the commit SHA. ghcr.io keeps the 5 newest images.
 
 The two jobs do not depend on each other. If the Lambda job fails, the image can still go to ghcr.io. Thus examine each job, not only the status of the run.
 
 To make the app live, pin the deployment of the server to the tag of the commit SHA with its digest. The deployment restarts the container, and sends the `deploying` and `new` events to the `releases` channel of Soketi. While the container restarts, the reverse proxy shows a maintenance page. Thus each release has a short gap.
-
-The workflow deploys the Lambda functions to the **test** AWS environment. A production AWS account does not exist yet, thus the test environment intentionally also operates as production (see [setup-test-and-production.md](./setup-test-and-production.md)).
 
 Start the workflow manually through `Actions > Release > Run workflow` (see [Releases and rollbacks](#releases-and-rollbacks)).
 
@@ -87,7 +85,7 @@ Update to a new major version only after the start of its long-term support (LTS
 2. Build the images of the app, the collab server and the relay service locally: the build workflows run only on `main`. The tags of the base images contain the Alpine version, which can be different for the new major version.
 3. Make sure that the [terraform plan workflow](../../.github/workflows/terraform-plan.yml) of the pull request shows only the changes of the runtime, because the apply in step 5 applies everything on `main`. If the workflow does not accept the new runtime, update the AWS provider in the same pull request.
 4. Merge the pull request.
-5. Start the [terraform apply workflow](../../.github/workflows/terraform-apply.yml) with the environment `test` (also production, see [Release workflow](#release-workflow)). Do this before the release: the current code also operates on the new runtime, but code for the new esbuild target can fail on the old runtime.
+5. Start the [terraform apply workflow](../../.github/workflows/terraform-apply.yml) with the environment `test`. Do this before the release: the current code also operates on the new runtime, but code for the new esbuild target can fail on the old runtime.
 6. Start the Release workflow, and pin the new image of the app (see [Releases and rollbacks](#releases-and-rollbacks)).
 7. Deploy the new images of the [collab server](#collab-server) and of the [relay service](#relay-service).
 8. On each development machine, run `nvm install` in `pnpm-monorepo`.

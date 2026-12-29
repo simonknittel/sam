@@ -12,15 +12,19 @@ Create the production database. The server must have:
 
 ## 2. Set up Cloudflare R2
 
+The bucket holds the uploads of the users.
+
+1. Create a bucket and turn on its public access. The public address is the value of `S3_PUBLIC_URL`. Each person who knows the address of a file can open it.
+2. Add a CORS rule with the values of `rustfs-cors` in [compose.yml](../../compose.yml), because the browser uploads the files directly.
+3. Create an API token that can read and write the objects of the bucket. The app gets its values as `S3_ACCOUNT_ID`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET_NAME`. The Lambda function `midnight-automations` gets them from the SSM parameters below `/s3/`, and deletes the unused files with them.
+
 ## 3. Set up Mailgun
 
-1. Create two API keys for outgoing email
-   1. `sinister-incorporated-aws-test`
-   2. `sinister-incorporated-aws-prod`
+1. Create the API key `sinister-incorporated-aws-test` for outgoing email
 
 ## 4. Set up GitHub
 
-1. Create the variables and secrets of the repository and the environments with their variables and secrets
+1. Create these variables and secrets
 
    | Environment             | Variables                | Secrets                                              |
    | ----------------------- | ------------------------ | ---------------------------------------------------- |
@@ -38,27 +42,17 @@ Create the production database. The server must have:
 ## 5. Set up AWS
 
 > [!NOTE]
-> A production AWS account does not exist yet. Only `sam-test` is set up, and it intentionally also operates as production: the [Release workflow](./releasing.md) deploys the Lambda functions to the test environment.
+> SAM has only one AWS account: `sam-test`. It is also production, thus each workflow and each command with `test` changes production.
 
-1. Create the AWS accounts
-   1. `sam-test`
-   2. `sam-prod` (not set up yet, see above)
+1. Create the AWS account `sam-test`
 
-2. Prepare the AWS CLI
+2. Add the profile to `~/.aws/config`
 
    ```ini
-   # ~/.aws/config
-
-   # SAM
    [profile sam-test]
    sso_session = sam-sso
    sso_account_id = 220746603587
    sso_role_name = AdministratorAccess
-
-   # [profile sam-prod]
-   # sso_session = sam-sso
-   # sso_account_id =
-   # sso_role_name = AdministratorAccess
 
    [sso-session sam-sso]
    sso_region = eu-central-1
@@ -67,21 +61,19 @@ Create the production database. The server must have:
 
 3. Create and deploy the setup stack with AWS CloudFormation
    1. `cd cloudformation`
-   2. Create `test-parameters.json` and `prod-parameters.json` and set their values
+   2. Create `test-parameters.json` and set its values
    3. `AWS_PROFILE=sam-test aws sso login`
    4. `AWS_PROFILE=sam-test aws --region eu-central-1 cloudformation deploy --template-file setup.yaml --stack-name setup --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM --tags ManagedBy=CloudFormation Repository=simonknittel/sam --parameter-overrides file://test-parameters.json`
 
-### Related
+To find the permissions that Terraform needs for a new resource, record its requests with [iamlive](https://github.com/iann0036/iamlive):
 
-- https://stackoverflow.com/questions/51273227/whats-the-most-efficient-way-to-determine-the-minimum-aws-permissions-necessary
-- https://github.com/iann0036/iamlive
-  - `iamlive --mode proxy --force-wildcard-resource --output-file policy.json --sort-alphabetical`
-  - `HTTP_PROXY=http://127.0.0.1:10080 HTTPS_PROXY=http://127.0.0.1:10080 AWS_CA_BUNDLE=~/.iamlive/ca.pem AWS_CSM_ENABLED=true AWS_PROFILE=sam-test terraform plan -var-file="test.tfvars"`
+1. `iamlive --mode proxy --force-wildcard-resource --output-file policy.json --sort-alphabetical`
+2. `HTTP_PROXY=http://127.0.0.1:10080 HTTPS_PROXY=http://127.0.0.1:10080 AWS_CA_BUNDLE=~/.iamlive/ca.pem AWS_CSM_ENABLED=true AWS_PROFILE=sam-test terraform plan -var-file="test.tfvars"`
 
 ## 6. Set up Terraform
 
 1. `cd terraform`
-2. Create `test.tfvars` and `prod.tfvars` and set their values (gitignored; the `test.s3.tfbackend` and `prod.s3.tfbackend` backend configurations are already committed in this directory)
+2. Create `test.tfvars` and set its values (gitignored). The backend configuration is in `test.s3.tfbackend`.
 3. Create the Terraform resources
    1. `AWS_PROFILE=sam-test aws sso login`
    2. `AWS_PROFILE=sam-test terraform init -backend-config=test.s3.tfbackend -reconfigure`
@@ -96,13 +88,14 @@ Create the production database. The server must have:
 5. Collect the output of the container: the app writes its logs there. To send the traces over OTLP, set `ENABLE_INSTRUMENTATION` and the `OTEL_EXPORTER_OTLP_*` variables (see [Tracing and logs](./setup-local-machine.md#tracing-and-logs-opentelemetry)).
 6. If a firewall in front of the app blocks the requests without a browser, let the paths that a machine calls pass, for example `/.well-known/`, `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path.
 
-## 8. Remaining manual steps
+## 8. Set up the monthly budget report
 
-1. Enable the monthly budget report on AWS manually
-   - Budget report name: `Total monthly costs`
-   - Select budgets: `Total monthly budget`
-   - Report frequency: `Monthly`
-   - Day of month: `1`
+Terraform cannot create the budget report. Create it in the AWS console:
+
+- Budget report name: `Total monthly costs`
+- Select budgets: `Total monthly budget`
+- Report frequency: `Monthly`
+- Day of month: `1`
 
 ## 9. Optional: Set up a Grafana for the statistics dashboard
 
