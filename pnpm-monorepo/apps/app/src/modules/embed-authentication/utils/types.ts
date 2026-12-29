@@ -1,7 +1,7 @@
 import type { PermissionSet } from "@sam-monorepo/domain";
 
 /**
- * Only for apps we control (see "Why the opt-in" in
+ * Only for apps we control (see "Enable the tokens for your app" in
  * docs/architecture/embedded-app-authentication.md)
  */
 export interface EmbedAuthentication {
