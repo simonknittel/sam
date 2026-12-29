@@ -19,8 +19,8 @@
 9. Apply the migrations: `pnpm --filter @sam-monorepo/database run migrate:dev`
 10. Start the app: `pnpm run dev:app`
 11. In a third terminal, start the [API service](#api-service)
-11. Open <http://localhost:3000>
-12. Log in with Discord. The Discord application must have `http://localhost:3000/api/auth/callback/discord` in its OAuth2 redirects. For the admin functions, set the `role` of your user to `admin` in the database.
+12. Open <http://localhost:3000>
+13. Log in with Discord. The Discord application must have `http://localhost:3000/api/auth/callback/discord` in its OAuth2 redirects. For the admin functions, set the `role` of your user to `admin` in the database.
 
 ### Database
 
@@ -35,7 +35,7 @@ docker compose exec psql psql -X -U postgres -d db -c "ALTER EXTENSION timescale
 
 ### Development login
 
-In development, the "Dev login" control at the top of the login page signs in as an admin without Discord. It lists only admins with a Discord account, so log in with Discord once on a new database (step 12). To test as a different user, use "Assume user" in the admin toolbar.
+In development, the "Dev login" control at the top of the login page signs in as an admin without Discord. It lists only admins with a Discord account, so log in with Discord once on a new database (step 13). To test as a different user, use "Assume user" in the admin toolbar.
 
 ### API service
 

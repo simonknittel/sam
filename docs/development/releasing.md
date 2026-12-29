@@ -50,7 +50,7 @@ The app and the [API service](../architecture/code-structure.md#inside-the-api-s
 
 Between the two steps, the app of the release before uses the new service. Thus a change of a route must work with the app of the release before: add a new route or an optional field, and remove the old one in a later release. The client ignores fields that it does not know.
 
-For a rollback, pin the app first and then the service. While the container of the service restarts, the pages of its modules show an error.
+For a rollback, pin the app first and then the service. While the container of the service restarts, the pages of its modules and their tiles on the dashboard show an error.
 
 ## Collab server
 

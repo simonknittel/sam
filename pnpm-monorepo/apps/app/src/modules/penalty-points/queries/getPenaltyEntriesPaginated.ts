@@ -1,8 +1,4 @@
-import {
-  getRequestApiClient,
-  throwApplicationErrorForPage,
-  withKnownCursor,
-} from "@/modules/application";
+import { getRequestApiClient, withKnownCursor } from "@/modules/application";
 import { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import { PenaltyEntryStatus } from "@sam-monorepo/api-contract";
@@ -21,26 +17,22 @@ export const getPenaltyEntriesPaginated = cache(
     ) => {
       const api = await getRequestApiClient();
 
-      try {
-        const page = await withKnownCursor(cursor, (knownCursor) =>
-          api.request(listPenaltyEntriesRoute, {
-            query: {
-              status,
-              limit: PENALTY_ENTRIES_PAGE_SIZE,
-              cursor: knownCursor,
-              direction,
-            },
-          }),
-        );
+      const page = await withKnownCursor(cursor, (knownCursor) =>
+        api.request(listPenaltyEntriesRoute, {
+          query: {
+            status,
+            limit: PENALTY_ENTRIES_PAGE_SIZE,
+            cursor: knownCursor,
+            direction,
+          },
+        }),
+      );
 
-        return {
-          entries: page.entries,
-          nextCursor: page.next_cursor,
-          prevCursor: page.previous_cursor,
-        };
-      } catch (error) {
-        return throwApplicationErrorForPage(error);
-      }
+      return {
+        entries: page.entries,
+        nextCursor: page.next_cursor,
+        prevCursor: page.previous_cursor,
+      };
     },
   ),
 );

@@ -51,8 +51,16 @@ const baseUrlSchema =
     ? z.url()
     : z._default(z.url(), "http://localhost:3000");
 
-/** The same minimum as in the API service */
-const apiServiceCredentialSchema = z.string().check(z.minLength(32));
+/**
+ * The same rules as in the API service. The credential is a header: for a
+ * line break in it, `fetch()` puts the full value into its error message.
+ */
+const apiServiceCredentialSchema = z
+  .string()
+  .check(
+    z.minLength(32),
+    z.regex(/^[\x21-\x7e]+$/, "must have only visible ASCII characters"),
+  );
 
 const isOriginUrl = (value: string) => {
   const { username, password, pathname, search, hash } = new URL(value);

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, ONE_DAY_MS } from "../fixtures/factories";
@@ -21,6 +22,10 @@ const KEEPER_PERMISSIONS = [
   "citizen;read",
 ];
 
+/** Only the visible copy of a streaming page (see the README) */
+const emptyList = (page: Page) =>
+  page.getByText("Noch keine Strafpunkte.").filter({ visible: true });
+
 test("an entry is booked on a citizen, shows on their tab and is deleted again", async ({
   page,
   prisma,
@@ -34,7 +39,7 @@ test("an entry is booked on a citizen, shows on their tab and is deleted again",
 
   await signIn(keeper.user);
   await page.goto("/app/penalty-points");
-  await expect(page.getByText("Noch keine Strafpunkte.")).toBeVisible();
+  await expect(emptyList(page)).toBeVisible();
 
   const createDialog = modal(page, "Neue Strafpunkte");
   await openAppCreateForm(page, "Strafpunkte", createDialog);
@@ -101,7 +106,7 @@ test("an entry is booked on a citizen, shows on their tab and is deleted again",
     })
     .toEqual({ deleted: true, deletedById: keeper.entity.id });
 
-  await expect(page.getByText("Noch keine Strafpunkte.")).toBeVisible();
+  await expect(emptyList(page)).toBeVisible();
 
   await page.goto("/app/penalty-points?status=deleted");
   await expect(
@@ -153,7 +158,7 @@ test("deleting an entry that a different tab deleted shows the error and the cur
   await deleteDialog.getByRole("button", { name: "Löschen" }).click();
 
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText("Noch keine Strafpunkte.")).toBeVisible();
+  await expect(emptyList(page)).toBeVisible();
 });
 
 test("the status filter separates the active entries from the expired ones", async ({

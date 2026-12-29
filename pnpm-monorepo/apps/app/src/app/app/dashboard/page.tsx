@@ -42,7 +42,12 @@ export default async function Page() {
         <div className="flex w-100 flex-none flex-col gap-6">
           {canTaskRead && (
             <>
-              <TasksDashboardTile />
+              {/* An outage of the API service must not break the page */}
+              <ErrorBoundary>
+                <Suspense>
+                  <TasksDashboardTile />
+                </Suspense>
+              </ErrorBoundary>
               <NewTasksDashboardTile />
             </>
           )}
