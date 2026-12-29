@@ -9,6 +9,7 @@ import {
   type IssueRuntimeConnectionTokenInput,
   type Principal,
 } from "@sam-monorepo/application";
+import { REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH } from "@sam-monorepo/domain";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { PendingWork } from "../pendingWork.js";
 import { getProtectedResourceMetadataUrl } from "./oauthMetadata.js";
@@ -61,7 +62,7 @@ export const registerConnectionTokenRoute = (
       .send({ error });
 
   scope.decorateRequest("desktopCompanion", null);
-  scope.post(`${remoteControlProgramResourceUrl.pathname}/connection-token`, {
+  scope.post(REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH, {
     bodyLimit: MAXIMUM_BODY_BYTES,
     schema: { body: issueRuntimeConnectionTokenInputSchema },
     // The token before the body: a request without a valid token gets 401

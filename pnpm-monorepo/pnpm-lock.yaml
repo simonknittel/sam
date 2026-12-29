@@ -219,33 +219,21 @@ importers:
 
   apps/api:
     dependencies:
-      '@fastify/otel':
-        specifier: 0.21.4
-        version: 0.21.4(@opentelemetry/api@1.9.1)
       '@fastify/swagger':
         specifier: 9.10.0
         version: 9.10.0
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
-      '@opentelemetry/exporter-trace-otlp-proto':
-        specifier: 0.223.2
-        version: 0.223.2(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-node':
-        specifier: 0.223.2
-        version: 0.223.2(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-trace':
-        specifier: 2.12.1
-        version: 2.12.1(@opentelemetry/api@1.9.1)
-      '@prisma/instrumentation':
-        specifier: 7.10.1
-        version: 7.10.1(@opentelemetry/api@1.9.1)
       '@sam-monorepo/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
       '@sam-monorepo/application':
         specifier: workspace:*
         version: link:../../packages/application
+      '@sam-monorepo/changelog':
+        specifier: workspace:*
+        version: link:../../packages/changelog
       '@sam-monorepo/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -268,9 +256,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@testcontainers/postgresql':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -629,30 +614,12 @@ importers:
 
   apps/auth:
     dependencies:
-      '@fastify/otel':
-        specifier: 0.21.4
-        version: 0.21.4(@opentelemetry/api@1.9.1)
       '@fontsource-variable/roboto-mono':
         specifier: 5.3.1
         version: 5.3.1
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
-      '@opentelemetry/core':
-        specifier: 2.12.1
-        version: 2.12.1(@opentelemetry/api@1.9.1)
-      '@opentelemetry/exporter-trace-otlp-proto':
-        specifier: 0.223.2
-        version: 0.223.2(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-node':
-        specifier: 0.223.2
-        version: 0.223.2(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-trace':
-        specifier: 2.12.1
-        version: 2.12.1(@opentelemetry/api@1.9.1)
-      '@prisma/instrumentation':
-        specifier: 7.10.1
-        version: 7.10.1(@opentelemetry/api@1.9.1)
       '@sam-monorepo/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
@@ -687,9 +654,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@testcontainers/postgresql':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -909,9 +873,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@testcontainers/postgresql':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -1050,9 +1011,6 @@ importers:
       remark-gfm:
         specifier: 4.0.1
         version: 4.0.1
-      unist-util-visit:
-        specifier: 5.2.0
-        version: 5.2.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1168,18 +1126,30 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1190.0
         version: 3.1190.0
+      '@fastify/otel':
+        specifier: 0.21.4
+        version: 0.21.4(@opentelemetry/api@1.9.1)
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
+      '@opentelemetry/exporter-trace-otlp-proto':
+        specifier: 0.223.2
+        version: 0.223.2(@opentelemetry/api@1.9.1)
+      '@opentelemetry/sdk-node':
+        specifier: 0.223.2
+        version: 0.223.2(@opentelemetry/api@1.9.1)
+      '@opentelemetry/sdk-trace':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.9.1)
       '@paralleldrive/cuid2':
         specifier: 3.3.0
         version: 3.3.0
+      '@prisma/instrumentation':
+        specifier: 7.10.1
+        version: 7.10.1(@opentelemetry/api@1.9.1)
       '@sam-monorepo/application':
         specifier: workspace:*
         version: link:../application
-      '@sam-monorepo/changelog':
-        specifier: workspace:*
-        version: link:../changelog
       '@sam-monorepo/database':
         specifier: workspace:*
         version: link:../database
@@ -1205,6 +1175,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      fastify:
+        specifier: 5.12.10
+        version: 5.12.10
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -10792,7 +10765,6 @@ snapshots:
       '@sam-monorepo/domain': file:packages/domain(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       remark: 15.0.1
       remark-gfm: 4.0.1
-      unist-util-visit: 5.2.0
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -10827,10 +10799,14 @@ snapshots:
       '@aws-sdk/client-eventbridge': 3.1190.0
       '@aws-sdk/client-s3': 3.1190.0
       '@aws-sdk/s3-request-presigner': 3.1190.0
+      '@fastify/otel': 0.21.4(@opentelemetry/api@1.9.1)
       '@opentelemetry/api': 1.9.1
+      '@opentelemetry/exporter-trace-otlp-proto': 0.223.2(@opentelemetry/api@1.9.1)
+      '@opentelemetry/sdk-node': 0.223.2(@opentelemetry/api@1.9.1)
+      '@opentelemetry/sdk-trace': 2.12.1(@opentelemetry/api@1.9.1)
       '@paralleldrive/cuid2': 3.3.0
+      '@prisma/instrumentation': 7.10.1(@opentelemetry/api@1.9.1)
       '@sam-monorepo/application': file:packages/application(@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extension-text-style@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2)))(@types/react@19.3.4)(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      '@sam-monorepo/changelog': file:packages/changelog(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       '@sam-monorepo/database': file:packages/database(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       '@sam-monorepo/domain': file:packages/domain(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       jose: 6.3.1

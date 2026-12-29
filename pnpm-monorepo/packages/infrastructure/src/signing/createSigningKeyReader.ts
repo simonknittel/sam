@@ -6,16 +6,25 @@ import {
 import { calculateJwkThumbprint, exportJWK } from "jose";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 
+const readPrivateKey = (base64EncodedPrivateKeyPem: string) => {
+  try {
+    return createPrivateKey(
+      Buffer.from(base64EncodedPrivateKeyPem, "base64").toString("utf8"),
+    );
+  } catch {
+    // Without the cause, thus no part of the key reaches a log
+    throw new Error("The signing key is not a private key");
+  }
+};
+
 /**
  * The base64 wrapper around the PKCS#8 PEM exists so the value survives
  * single-line environment variable editors
  */
-const parseSigningKey = async (
+export const parseSigningKey = async (
   base64EncodedPrivateKeyPem: string,
 ): Promise<SigningKey> => {
-  const privateKey = createPrivateKey(
-    Buffer.from(base64EncodedPrivateKeyPem, "base64").toString("utf8"),
-  );
+  const privateKey = readPrivateKey(base64EncodedPrivateKeyPem);
   const publicJwk = await exportJWK(createPublicKey(privateKey));
 
   if (publicJwk.kty !== "EC" || publicJwk.crv !== "P-256")

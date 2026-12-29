@@ -4,8 +4,8 @@ import {
   readEnvironmentOrExit,
   type HostProcess,
 } from "@sam-monorepo/infrastructure";
+import { startTelemetry } from "@sam-monorepo/infrastructure/service";
 import { parseApiEnvironment } from "./env.js";
-import { startTelemetry } from "./telemetry.js";
 
 const log = createJsonLogger();
 const host: HostProcess = { name: "API service", log };

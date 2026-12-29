@@ -1,8 +1,7 @@
 import "server-only";
 
 import { env } from "@/env";
-import { listChangelogEntriesAsMarkdown } from "@/modules/changelog/utils/listChangelogEntriesAsMarkdown";
-import { listTrackedChangelogEntries } from "@/modules/changelog/utils/listTrackedChangelogEntries";
+import { changelogSource } from "@/modules/changelog/utils/changelogSource";
 import { getBrowserSettings } from "@/modules/common/utils/getBrowserSettings";
 import { getEmbedSigningKey } from "@/modules/embed-authentication/utils/getEmbedSigningKey";
 import { emitEvents } from "@/modules/eventbridge/utils";
@@ -58,10 +57,7 @@ const createApplicationContext = (): ApplicationContext => ({
   log,
   tracer: getTracer(),
   now: () => new Date(),
-  changelog: {
-    list: listChangelogEntriesAsMarkdown,
-    listTrackedEntries: listTrackedChangelogEntries,
-  },
+  changelog: changelogSource,
   liveChangelog: null,
   // The condition of `getWikiCollabUrl()`
   collab:

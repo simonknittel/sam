@@ -8,10 +8,6 @@ export {
   type LiveChangelogOptions,
 } from "./changelog/createLiveChangelog.js";
 export {
-  toChangelogEntrySources,
-  toTrackedChangelogEntries,
-} from "./changelog/mapChangelogEntries.js";
-export {
   createCollabClient,
   type CollabClientOptions,
 } from "./collab/createCollabClient.js";
@@ -89,7 +85,10 @@ export { createMeilisearchSearchEngine } from "./search/createMeilisearchSearchE
 export { createMeilisearchSearchIndex } from "./search/createMeilisearchSearchIndex.js";
 export type { MeilisearchIndexOptions } from "./search/meilisearchIndexes.js";
 export { createRemoteKeySet } from "./signing/createRemoteKeySet.js";
-export { createSigningKeyReader } from "./signing/createSigningKeyReader.js";
+export {
+  createSigningKeyReader,
+  parseSigningKey,
+} from "./signing/createSigningKeyReader.js";
 export {
   createConfiguredS3Storage,
   type S3StorageSettings,

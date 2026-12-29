@@ -4,6 +4,8 @@ import {
   type ApplicationContext,
   type Logger,
 } from "@sam-monorepo/application";
+import { createChangelogSource } from "@sam-monorepo/changelog";
+import { readChangelogEntries } from "@sam-monorepo/changelog/node";
 import { prisma } from "@sam-monorepo/database";
 import {
   DEFAULT_SEARCH_INDEX_PREFIX,
@@ -30,7 +32,6 @@ import {
   isDatabaseAvailable,
   type UnleashFlags,
 } from "@sam-monorepo/infrastructure";
-import { createChangelogSource } from "@sam-monorepo/infrastructure/changelog-source";
 import type { ApiEnvironment } from "./env.js";
 import type { PendingWork } from "./pendingWork.js";
 
@@ -165,7 +166,10 @@ export const createApiApplicationContext = ({
       log,
       tracer,
       now: () => new Date(),
-      changelog: createChangelogSource({ baseUrl: urls.baseUrl }),
+      changelog: createChangelogSource({
+        entries: readChangelogEntries(),
+        baseUrl: urls.baseUrl,
+      }),
       liveChangelog: null,
       collab: createCollab(environment),
       realtime: createRealtimeServer(environment),

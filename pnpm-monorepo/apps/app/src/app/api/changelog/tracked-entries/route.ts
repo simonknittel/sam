@@ -1,4 +1,4 @@
-import { listTrackedChangelogEntries } from "@/modules/changelog/utils/listTrackedChangelogEntries";
+import { changelogSource } from "@/modules/changelog/utils/changelogSource";
 import { createTrackedChangelogEntriesAnswer } from "@sam-monorepo/infrastructure";
 
 /**
@@ -10,5 +10,5 @@ export const dynamic = "force-static";
 
 export const GET = () =>
   Response.json(
-    createTrackedChangelogEntriesAnswer(listTrackedChangelogEntries()),
+    createTrackedChangelogEntriesAnswer(changelogSource.listTrackedEntries()),
   );

@@ -6,12 +6,12 @@ import {
   stopOnSignal,
   type HostProcess,
 } from "@sam-monorepo/infrastructure";
+import type { Telemetry } from "@sam-monorepo/infrastructure/service";
 import { createAuthApplicationContext } from "./applicationContext.js";
 import { createServer } from "./createServer.js";
 import { createDiscordLogin } from "./discordLogin.js";
 import type { AuthEnvironment } from "./env.js";
 import { readSigningKeys } from "./signingKeys.js";
-import { withoutTraces, type Telemetry } from "./telemetry.js";
 
 /** Without an answer in this time, the kill switches are off until the first answer */
 const UNLEASH_READY_TIMEOUT_MILLISECONDS = 10_000;
@@ -70,7 +70,7 @@ export const runAuthService = async ({
       guildId: environment.DISCORD_GUILD_ID,
     }),
     isResourceTurnedOff,
-    isHealthy: () => withoutTraces(isDatabaseAvailable),
+    isHealthy: isDatabaseAvailable,
   });
 
   await server.listen({ port: environment.PORT, host: "0.0.0.0" });

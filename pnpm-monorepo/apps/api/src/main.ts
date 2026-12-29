@@ -4,11 +4,11 @@ import {
   stopOnSignal,
   type HostProcess,
 } from "@sam-monorepo/infrastructure";
+import type { Telemetry } from "@sam-monorepo/infrastructure/service";
 import { createApiApplicationContext } from "./applicationContext.js";
 import { createServer } from "./createServer.js";
 import type { ApiEnvironment } from "./env.js";
 import { createPendingWork } from "./pendingWork.js";
-import type { Telemetry } from "./telemetry.js";
 
 /**
  * The service answers after the first answer of Unleash, thus no request

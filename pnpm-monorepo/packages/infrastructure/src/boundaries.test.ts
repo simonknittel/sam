@@ -16,7 +16,6 @@ const IMPORT_SPECIFIER =
 /** The dependency directions of `docs/architecture/code-structure.md` */
 const ALLOWED_PACKAGES = [
   "@sam-monorepo/application",
-  "@sam-monorepo/changelog",
   "@sam-monorepo/database",
   "@sam-monorepo/domain",
   "@sam-monorepo/wiki-editor",

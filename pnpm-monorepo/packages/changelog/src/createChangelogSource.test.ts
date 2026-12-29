@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import { createChangelogSource } from "./createChangelogSource.js";
+import { readChangelogEntries } from "./readChangelogEntries.js";
 
-test("reads the entry files of the changelog package", () => {
+test("lists the entry files of this package without relative links", () => {
   const source = createChangelogSource({
-    baseUrl: new URL("https://sam.example.com"),
+    entries: readChangelogEntries(),
+    baseUrl: "https://sam.example.com",
   });
 
   const entries = source.list();

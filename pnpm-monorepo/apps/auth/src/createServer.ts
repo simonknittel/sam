@@ -5,6 +5,10 @@ import {
   type OAuthResource,
 } from "@sam-monorepo/application";
 import type { DiscordUserClient } from "@sam-monorepo/infrastructure";
+import {
+  HEALTH_PATH,
+  registerHealthRoute,
+} from "@sam-monorepo/infrastructure/service";
 import fastify, {
   type FastifyInstance,
   type FastifyReply,
@@ -20,7 +24,6 @@ import {
 import { createProvider } from "./createProvider.js";
 import type { DiscordLogin } from "./discordLogin.js";
 import { registerFontRoute } from "./fontRoute.js";
-import { HEALTH_PATH, registerHealthRoute } from "./healthRoute.js";
 import { registerInteractionRoutes } from "./interactionRoutes.js";
 import { AUTHORIZATION_PATH, KEY_SET_PATH } from "./paths.js";
 

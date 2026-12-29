@@ -1,3 +1,4 @@
+import { registerHealthRoute } from "@sam-monorepo/infrastructure/service";
 import fastify, { type FastifyInstance } from "fastify";
 import {
   serializerCompiler,
@@ -5,7 +6,6 @@ import {
 } from "fastify-type-provider-zod";
 import { createRequestAuthentication } from "./authentication.js";
 import { registerErrorHandling } from "./errorHandling.js";
-import { registerHealthRoute } from "./healthRoute.js";
 import {
   registerOpenApiDocument,
   registerOpenApiRoute,
