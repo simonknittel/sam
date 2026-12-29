@@ -28,7 +28,7 @@ Each route belongs to one zone. The service does not start with a route outside 
 | Public      | The paths in `src/public/`, `/health` and the OpenAPI document | None, or the access token of the login service for the resource | The errors of OAuth or MCP |
 
 - An access token gives no access to the first-party zone, and the service credential gives no access to the MCP server.
-- The proxy must send only these paths to the service: `/mcp`, `/remote-control-program/*`, `/ai-agents/*` and `/.well-known/*`.
+- A new public path must also go into the list of the proxy (see [Set up the API service](../../../docs/development/setup-test-and-production.md#12-set-up-the-api-service)).
 - The service verifies the access tokens with the key set of the login service. While it cannot read the key set, it answers 503.
 
 ## Add a route

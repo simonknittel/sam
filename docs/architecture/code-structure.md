@@ -32,7 +32,7 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 | `wiki-editor` | domain | The Tiptap schema of the wiki content, text extraction, the Markdown renderer and parser | — |
 | `api-contract` | interface adapter | The Zod schemas of the inputs and outputs, the messages and the typed errors. In entry points of their own: the routes of the API service (`/routes`) and their client (`/client`). It also runs in the browser, thus it has no Prisma client. | `domain` |
 | `application` | use cases | The use cases, the actor, and the application context with its ports (see the [package README](../../pnpm-monorepo/packages/application/README.md)) | `api-contract` (without the routes and the client), `database`, `domain`, `wiki-editor`. Never `infrastructure` or `mcp`. |
-| `infrastructure` | infrastructure | The shared implementations of the ports of `application` (see the [package README](../../pnpm-monorepo/packages/infrastructure/README.md)) | `application` (the port types), `changelog`, `domain` (types and the names of the realtime channels), `wiki-editor` (the types of the collab tokens), `database`, the clients of the external services |
+| `infrastructure` | infrastructure | The shared implementations of the ports of `application` (see the [package README](../../pnpm-monorepo/packages/infrastructure/README.md)) | `application` (the port types), `domain` (types and the names of the realtime channels), `wiki-editor` (the types of the collab tokens), `database`, the clients of the external services |
 | `mcp` | interface adapter | The [MCP server](./mcp-server.md): the tools, the skills, the request handler and the files for AI agents | `api-contract`, `application`, `domain`, `database` |
 | `remote-control-program-runtime` | interface adapter | The core of the [browser runtime](./remote-control-program/README.md#browser-runtime) of the Remote Control Program. No `next` and no `react`. | `domain` |
 
@@ -153,13 +153,14 @@ flowchart TB
   mcp --> application
   app --> infrastructurePackage
   api --> infrastructurePackage
+  auth --> infrastructurePackage
   lambda --> infrastructurePackage
   relay --> infrastructurePackage
   infrastructurePackage -. port types .-> application
   infrastructurePackage -. types .-> domainPackages
   infrastructurePackage --> database
-  infrastructurePackage --> changelog
   app --> changelog
+  api --> changelog
   changelog --> domainPackages
   application --> domainPackages
   application --> database

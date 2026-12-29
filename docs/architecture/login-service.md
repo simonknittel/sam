@@ -106,9 +106,10 @@ notice.
 | - | - |
 | `/.well-known/oauth-authorization-server` | Authorization server metadata (RFC 8414) |
 | `/.well-known/jwks.json` | The public keys of the access tokens |
-| `/authorize` | Authorization request |
+| `/authorize`, `/authorize/<id>` | Authorization request, and its continuation after the login and the consent |
 | `/interaction/<id>` | Start of the login, and the consent |
 | `/login/discord/callback` | The answer of Discord |
 | `/token` | Authorization code and refresh |
 | `/revoke` | Token revocation (RFC 7009), only for refresh tokens |
-| `/health` | Health check |
+| `/roboto-mono.woff2` | The font of the pages |
+| `/health` | Health check, only for the private network |
