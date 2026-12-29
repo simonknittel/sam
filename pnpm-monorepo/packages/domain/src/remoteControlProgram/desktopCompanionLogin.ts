@@ -1,3 +1,5 @@
+import * as z from "zod";
+
 /**
  * The values of the login of the desktop companion (decision 35) and of its
  * connection tokens. The export of the shared definitions contains them, thus
@@ -5,6 +7,27 @@
  * relative to the SAM address. The route folders of the app must agree with
  * the paths.
  */
+
+/**
+ * The document with the public addresses of the login service and of the API
+ * service, on the SAM address. The desktop companion trusts only the hosts of
+ * this document, thus a service can move without a new version of the program.
+ */
+export const DESKTOP_COMPANION_CONFIGURATION_PATH =
+  "/api/remote-control-program/desktop-companion/configuration";
+
+export const desktopCompanionConfigurationSchema = z.object({
+  /** The login service (RFC 8414), without a trailing slash */
+  issuer: z.url(),
+  /** The resource (RFC 8707) and the audience of the access tokens */
+  resource: z.url(),
+  /** The route of the connection tokens for the relay service */
+  connection_token_url: z.url(),
+});
+
+export type DesktopCompanionConfiguration = z.output<
+  typeof desktopCompanionConfigurationSchema
+>;
 
 /** RFC 8414 section 3 */
 export const AUTHORIZATION_SERVER_METADATA_PATH =
