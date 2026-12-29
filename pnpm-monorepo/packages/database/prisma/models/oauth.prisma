@@ -77,7 +77,10 @@ model OAuthGrant {
   adminModeEnabledBy           User?                         @relation("adminModeEnabledOAuthGrants", fields: [adminModeEnabledById], references: [id], onDelete: SetNull)
   authorizationCodes           OAuthAuthorizationCode[]
   refreshTokens                OAuthRefreshToken[]
+  providerRecords              OAuthProviderRecord[]
   settings                     Setting[]
+  /// The actions of the client
+  auditEvents                  AuditEvent[]
   /// The runtimes of the Remote Control Program that connected with a token
   /// of this grant (the desktop companion)
   remoteControlProgramRuntimes RemoteControlProgramRuntime[]
@@ -107,5 +110,39 @@ model OAuthRefreshToken {
   replaces     OAuthRefreshToken? @relation("replacement")
 
   @@index([grantId])
+  @@index([expiresAt])
+}
+
+enum OAuthProviderRecordKind {
+  AuthorizationCode
+  Interaction
+  RefreshToken
+  Session
+}
+
+/// The short-lived records of the library of the login service
+/// (`oidc-provider`). The library knows a record by an identifier, which is
+/// also the secret of a code, of a refresh token and of the session cookie.
+/// Thus the table keeps only a hash of it.
+model OAuthProviderRecord {
+  /// The SHA-256 hash of the kind and the identifier
+  idHash          String                  @id
+  kind            OAuthProviderRecordKind
+  /// The data of the library, without the identifier
+  payload         Json
+  /// The second identifier of a session. It is not a secret.
+  uid             String?
+  /// NULL before the consent
+  grantId         String?
+  grant           OAuthGrant?             @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime                @db.Timestamptz(3)
+  /// The use of a code or of a refresh token. Each can be used one time.
+  consumedAt      DateTime?               @db.Timestamptz(3)
+  /// The second use of a refresh token within the grace time
+  consumedAgainAt DateTime?               @db.Timestamptz(3)
+
+  @@index([grantId, kind])
+  @@index([uid])
   @@index([expiresAt])
 }
