@@ -386,11 +386,13 @@ start_host() {
 if runs_from_checkout "$API_PORT"; then
   echo "==> API service already running"
 else
+  # The same services as the app. Not the AWS_* variables: the only event bus
+  # is the production bus.
   write_fresh "$CHECKOUT/pnpm-monorepo/apps/api/.env" <<EOF
 PORT="$API_PORT"
 DATABASE_URL="postgresql://postgres:admin@localhost:$PSQL_PORT/db"
 APP_BASE_URL="http://localhost:$APP_PORT"
-$(grep '^API_SERVICE_CREDENTIAL=' "$APP_ENV")
+$(grep -E '^(API_SERVICE_CREDENTIAL|API_PUBLIC_URL|AUTH_PUBLIC_URL|EMBED_JWT_PRIVATE_KEY|DISCORD_(TOKEN|GUILD_ID|API_BASE_URL)|(S3|PUSHER_CHANNELS|COLLAB|RELAY|MEILISEARCH)_[A-Z_]+|UNLEASH_SERVER_API_(URL|TOKEN))=' "$APP_ENV")
 EOF
   start_host "API service" api dev "http://localhost:$API_PORT/health"
 fi
@@ -425,7 +427,7 @@ fi
 if runs_from_checkout "$FAKE_DISCORD_PORT"; then
   echo "==> fake Discord already running"
 else
-  start_host "fake Discord" auth fake-discord "http://localhost:$FAKE_DISCORD_PORT/oauth2/authorize"
+  start_host "fake Discord" auth fake-discord "http://localhost:$FAKE_DISCORD_PORT/"
 fi
 
 # --------------------------------------------------------------- dev server

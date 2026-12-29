@@ -18,11 +18,12 @@ import {
 import {
   apiEnvironment,
   apiImageTag,
-  apiPort,
   apiServiceCredential,
   appCacheDirectory,
   appDummyEnvironment,
   appImageTag,
+  authEnvironment,
+  authImageTag,
   collabImageTag,
   collabJwtSecret,
   collabPort,
@@ -36,26 +37,27 @@ import {
   relayImageTag,
   relayPort,
   s3Environment,
+  serviceUrlEnvironment,
   soketiEnvironment,
   templateDatabase,
   unleashAppName,
   unleashEnvironment,
+  type ServiceUrls,
 } from "../setup/stack";
-import { startCimdServer, type CimdServer } from "./cimd-server";
 import { startDiscordMock, type DiscordMock } from "./discord-mock";
 import { ONE_DAY_MS } from "./factories";
+import { startLoginDiscord } from "./login-discord";
 import { createMcpClient, type McpTestClient } from "./mcp-client";
 import {
-  authorizeDesktopCompanion,
-  authorizeMcpClient,
-  type AuthorizeDesktopCompanionOptions,
-  type AuthorizeMcpClientOptions,
-  type McpAuthorization,
+  connectClient,
+  DESKTOP_COMPANION_CLIENT,
+  MCP_CLIENT,
+  type ClientConnection,
 } from "./oauth";
 import { createSearchIndexSynchronizer } from "./search-index";
 import type { StackScope } from "./unleash";
 
-interface WorkerStack {
+interface WorkerStack extends ServiceUrls {
   readonly baseURL: string;
   readonly prisma: PrismaClient;
   readonly collabHttpUrl: string;
@@ -99,23 +101,20 @@ interface Fixtures {
   /** Overrides the date (`YYYY-MM-DD`) that the seasonal themes resolve for. */
   readonly setSeasonalDate: (date: string) => Promise<void>;
   readonly stackFlagScope: StackScope;
-  /** Signs the user in. */
+  /** A new connection of an MCP client. Also signs the user in to the app. */
   readonly authorizeMcpClient: (
     user: Pick<User, "id">,
-    options?: Pick<AuthorizeMcpClientOptions, "beforeApprove">,
-  ) => Promise<McpAuthorization>;
+  ) => Promise<ClientConnection>;
   readonly connectMcpClient: (accessToken: string) => Promise<McpTestClient>;
-  /** The real OAuth login of the desktop companion (see `fixtures/oauth.ts`) */
+  /** The same for the desktop companion */
   readonly authorizeDesktopCompanion: (
     user: Pick<User, "id">,
-    options?: Pick<AuthorizeDesktopCompanionOptions, "beforeApprove">,
-  ) => Promise<McpAuthorization>;
+  ) => Promise<ClientConnection>;
   readonly databaseReset: undefined;
 }
 
 interface WorkerFixtures {
   readonly stack: WorkerStack;
-  readonly cimdServer: CimdServer;
 }
 
 /** next-auth v4 database sessions, unprefixed because the stack is HTTP. */
@@ -219,16 +218,26 @@ const truncateAllTables = async (prisma: PrismaClient) => {
   ).toPass({ intervals: [250, 500], timeout: 5_000 });
 };
 
+interface HostContainerOptions {
+  readonly name: string;
+  readonly imageTag: string;
+  readonly environment: Readonly<Record<string, string>>;
+  /** Gets a new volume, because the file system is read-only */
+  readonly writableDirectory?: string;
+}
+
 /**
- * The app runs from its production image, like on the server: with a
- * read-only file system and a new volume on the cache. The host network gives
- * the browser and the app the same addresses of the stack. The stop sends
- * SIGTERM to the server through `docker run`.
+ * The app, the API service and the login service run from their production
+ * images, like on the server: with a read-only file system. The host network
+ * gives the browser and the containers the same addresses of the stack. The
+ * stop sends SIGTERM to the server through `docker run`.
  */
-const startAppContainer = (
-  name: string,
-  environment: Readonly<Record<string, string>>,
-) =>
+const startHostContainer = ({
+  name,
+  imageTag,
+  environment,
+  writableDirectory,
+}: HostContainerOptions) =>
   spawn(
     "docker",
     [
@@ -239,8 +248,7 @@ const startAppContainer = (
       "--network",
       "host",
       "--read-only",
-      "--volume",
-      appCacheDirectory,
+      ...(writableDirectory ? ["--volume", writableDirectory] : []),
       ...Object.values(InternalHost).flatMap((host) => [
         "--add-host",
         `${host}:127.0.0.1`,
@@ -248,7 +256,7 @@ const startAppContainer = (
       // `--env NAME` takes the value from the environment of the Docker CLI,
       // thus the process list shows no value
       ...Object.keys(environment).flatMap((key) => ["--env", key]),
-      appImageTag,
+      imageTag,
     ],
     { env: { ...process.env, ...environment }, stdio: "inherit" },
   );
@@ -276,19 +284,21 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         .withWaitStrategy(Wait.forHttp("/health", collabPort))
         .start();
 
-      const appPort = await getFreePort();
+      const [appPort, apiPort, authPort] = await Promise.all([
+        getFreePort(),
+        getFreePort(),
+        getFreePort(),
+      ]);
       const baseURL = `http://localhost:${appPort}`;
+      const serviceUrls: ServiceUrls = {
+        appBaseUrl: baseURL,
+        apiUrl: `http://localhost:${apiPort}`,
+        authUrl: `http://localhost:${authPort}`,
+      };
       const workerDatabaseUrl = hostDatabaseUrl(state, databaseName);
       const collabHttpUrl = `http://localhost:${collabContainer.getMappedPort(collabPort)}`;
       const discordMock = await startDiscordMock();
       const appName = unleashAppName(workerInfo.workerIndex);
-
-      const apiContainer = await new GenericContainer(apiImageTag)
-        .withNetworkMode(state.networkName)
-        .withEnvironment(apiEnvironment({ databaseName, appBaseUrl: baseURL }))
-        .withExposedPorts(apiPort)
-        .withWaitStrategy(Wait.forHttp("/health", apiPort))
-        .start();
 
       const relayContainer = await new GenericContainer(relayImageTag)
         .withNetworkMode(state.networkName)
@@ -305,21 +315,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
       const relayUrl = `ws://localhost:${relayContainer.getMappedPort(relayPort)}`;
 
-      const appContainerName = `sam-app-playwright-${process.pid}-${workerInfo.workerIndex}`;
-      const appProcess = startAppContainer(appContainerName, {
-        ...appDummyEnvironment,
+      const prisma = createPrismaClient(workerDatabaseUrl);
+      const loginDiscord = await startLoginDiscord(prisma);
+
+      /** The app and the API service use the same services */
+      const sharedEnvironment = {
         ...s3Environment(state.s3Port),
         ...unleashEnvironment(state.unleashPort, appName),
         ...soketiEnvironment(state.soketiPort),
         ...meilisearchEnvironment(state, workerInfo.workerIndex),
+        ...serviceUrlEnvironment(serviceUrls),
         DATABASE_URL: workerDatabaseUrl,
-        APP_BASE_URL: baseURL,
-        NEXTAUTH_URL: baseURL,
-        API_URL: internalUrl(
-          InternalHost.Api,
-          apiContainer.getMappedPort(apiPort),
-        ),
-        API_SERVICE_CREDENTIAL: apiServiceCredential,
         COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
         COLLAB_INTERNAL_URL: internalUrl(
           InternalHost.Collab,
@@ -332,13 +338,56 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           relayContainer.getMappedPort(relayPort),
         ),
         DISCORD_API_BASE_URL: discordMock.baseUrl,
-        PORT: appPort.toString(),
-      });
+      };
+
+      const createContainerName = (host: string) =>
+        `sam-${host}-playwright-${process.pid}-${workerInfo.workerIndex}`;
+      const hosts = [
+        {
+          name: createContainerName("app"),
+          imageTag: appImageTag,
+          healthUrl: baseURL,
+          writableDirectory: appCacheDirectory,
+          environment: {
+            ...appDummyEnvironment,
+            ...sharedEnvironment,
+            NEXTAUTH_URL: baseURL,
+            API_URL: internalUrl(InternalHost.Api, apiPort),
+            API_SERVICE_CREDENTIAL: apiServiceCredential,
+            PORT: appPort.toString(),
+          },
+        },
+        {
+          name: createContainerName("api"),
+          imageTag: apiImageTag,
+          healthUrl: `${serviceUrls.apiUrl}/health`,
+          environment: {
+            ...apiEnvironment,
+            ...sharedEnvironment,
+            PORT: apiPort.toString(),
+          },
+        },
+        {
+          name: createContainerName("auth"),
+          imageTag: authImageTag,
+          healthUrl: `${serviceUrls.authUrl}/health`,
+          environment: {
+            ...authEnvironment,
+            ...unleashEnvironment(state.unleashPort, appName),
+            ...serviceUrlEnvironment(serviceUrls),
+            DATABASE_URL: workerDatabaseUrl,
+            DISCORD_API_BASE_URL: loginDiscord.apiBaseUrl,
+            DISCORD_AUTHORIZATION_URL: loginDiscord.authorizationUrl,
+            PORT: authPort.toString(),
+          },
+        },
+      ].map((options) => ({ ...options, child: startHostContainer(options) }));
 
       try {
-        await waitForHttpOk(baseURL, appProcess);
+        await Promise.all(
+          hosts.map(({ healthUrl, child }) => waitForHttpOk(healthUrl, child)),
+        );
 
-        const prisma = createPrismaClient(workerDatabaseUrl);
         const synchronizeSearchIndex = createSearchIndexSynchronizer({
           prisma,
           state,
@@ -348,6 +397,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await synchronizeSearchIndex();
 
         await use({
+          ...serviceUrls,
           baseURL,
           prisma,
           collabHttpUrl,
@@ -356,29 +406,21 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           relayUrl,
           synchronizeSearchIndex,
         });
-        await prisma.$disconnect();
       } finally {
-        await stopProcess(appProcess);
-        await removeContainer(appContainerName);
-        await apiContainer.stop();
+        await Promise.all(
+          hosts.map(async ({ name, child }) => {
+            await stopProcess(child);
+            await removeContainer(name);
+          }),
+        );
+        await prisma.$disconnect();
         await relayContainer.stop();
         await collabContainer.stop();
+        await loginDiscord.close();
         await discordMock.close();
       }
     },
     { scope: "worker", timeout: 240_000 },
-  ],
-
-  cimdServer: [
-    async ({}, use) => {
-      const cimdServer = await startCimdServer();
-      try {
-        await use(cimdServer);
-      } finally {
-        await cimdServer.close();
-      }
-    },
-    { scope: "worker" },
   ],
 
   baseURL: async ({ stack }, use) => {
@@ -466,34 +508,18 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await use({ appName: stack.unleashAppName });
   },
 
-  authorizeMcpClient: async (
-    { page, request, stack, signIn, cimdServer },
-    use,
-  ) => {
-    await use((user, options) =>
-      authorizeMcpClient({
-        page,
-        request,
-        baseUrl: stack.baseURL,
-        signIn,
-        cimdServer,
-        user,
-        ...options,
-      }),
-    );
+  authorizeMcpClient: async ({ stack, signIn }, use) => {
+    await use(async (user) => {
+      await signIn(user);
+      return connectClient(stack.prisma, stack, user, MCP_CLIENT);
+    });
   },
 
-  authorizeDesktopCompanion: async ({ page, request, stack, signIn }, use) => {
-    await use((user, options) =>
-      authorizeDesktopCompanion({
-        page,
-        request,
-        baseUrl: stack.baseURL,
-        signIn,
-        user,
-        ...options,
-      }),
-    );
+  authorizeDesktopCompanion: async ({ stack, signIn }, use) => {
+    await use(async (user) => {
+      await signIn(user);
+      return connectClient(stack.prisma, stack, user, DESKTOP_COMPANION_CLIENT);
+    });
   },
 
   connectMcpClient: async ({ stack }, use) => {
@@ -501,7 +527,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
     await use(async (accessToken) => {
       const client = await createMcpClient({
-        baseUrl: stack.baseURL,
+        apiUrl: stack.apiUrl,
         accessToken,
       });
       clients.push(client);

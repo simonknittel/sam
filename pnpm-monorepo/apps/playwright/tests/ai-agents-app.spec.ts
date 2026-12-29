@@ -1,5 +1,4 @@
 import { expectAuditEvents } from "../fixtures/audit";
-import { CIMD_CLIENT_NAME } from "../fixtures/cimd-server";
 import { createCitizen, createMcpCitizen } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -13,7 +12,7 @@ import {
   structuredContentOf,
   UNKNOWN_TOOL_ERROR_CODE,
 } from "../fixtures/mcp-client";
-import { readMcpServerMetadata } from "../fixtures/oauth";
+import { MCP_CLIENT_HOST, MCP_CLIENT_NAME } from "../fixtures/oauth";
 import { expect, test } from "../fixtures/test";
 
 const CLIENTS_PAGE = "/app/ai-agents/clients";
@@ -22,24 +21,23 @@ test.describe("the app KI-Agenten", () => {
   test("the page shows the Claude plugin with the URLs of the environment", async ({
     page,
     prisma,
-    request,
     signIn,
+    stack,
   }) => {
     const citizen = await createMcpCitizen(prisma, { handle: "ki-agent" });
     await signIn(citizen.user);
-    const { issuer } = await readMcpServerMetadata(request);
 
     await page.goto("/app/ai-agents/claude-plugin");
 
     await expect(
       page.getByText(
-        `claude plugin marketplace add ${new URL("/api/ai-agents/claude/marketplace.json", issuer).href}`,
+        `claude plugin marketplace add ${stack.apiUrl}/ai-agents/claude/marketplace.json`,
         { exact: true },
       ),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "sam.zip" })).toHaveAttribute(
       "href",
-      new URL("/api/ai-agents/claude/sam.zip", issuer).href,
+      `${stack.apiUrl}/ai-agents/claude/sam.zip`,
     );
   });
 
@@ -47,7 +45,7 @@ test.describe("the app KI-Agenten", () => {
     page,
     prisma,
     request,
-    cimdServer,
+    stack,
     authorizeMcpClient,
   }) => {
     const citizen = await createMcpCitizen(prisma, { handle: "mcp-inhaber" });
@@ -55,6 +53,7 @@ test.describe("the app KI-Agenten", () => {
 
     const callBefore = await postMcpEndpoint(
       request,
+      stack,
       modernMcpRequest("tools/list"),
       authorization.accessToken,
     );
@@ -63,15 +62,15 @@ test.describe("the app KI-Agenten", () => {
     await page.goto(CLIENTS_PAGE);
     const clientRow = page
       .getByRole("row")
-      .filter({ hasText: cimdServer.host });
+      .filter({ hasText: MCP_CLIENT_HOST });
     await expect(clientRow).toBeVisible();
     await expect(
-      clientRow.getByText(CIMD_CLIENT_NAME, { exact: true }),
+      clientRow.getByText(MCP_CLIENT_NAME, { exact: true }),
     ).toBeVisible();
 
     const dialog = page.getByRole("alertdialog", { name: "Client trennen?" });
     await clickUntilVisible(
-      clientRow.getByRole("button", { name: `${CIMD_CLIENT_NAME} trennen` }),
+      clientRow.getByRole("button", { name: `${MCP_CLIENT_NAME} trennen` }),
       dialog,
     );
     await dialog.getByRole("button", { name: "Trennen" }).click();
@@ -82,21 +81,18 @@ test.describe("the app KI-Agenten", () => {
 
     const callAfter = await postMcpEndpoint(
       request,
+      stack,
       modernMcpRequest("tools/list"),
       authorization.accessToken,
     );
     expect(callAfter.status()).toBe(401);
 
-    await expectAuditEvents(prisma, [
-      "OAUTH_GRANT_CREATED_V2",
-      "OAUTH_GRANT_REVOKED",
-    ]);
+    await expectAuditEvents(prisma, ["OAUTH_GRANT_REVOKED"]);
   });
 
   test("the own name and the tools of a client apply only to that client", async ({
     page,
     prisma,
-    cimdServer,
     authorizeMcpClient,
     connectMcpClient,
   }) => {
@@ -114,7 +110,7 @@ test.describe("the app KI-Agenten", () => {
     await waitForAppShellHydration(page);
     const clientRows = page
       .getByRole("row")
-      .filter({ hasText: cimdServer.host });
+      .filter({ hasText: MCP_CLIENT_HOST });
     await expect(clientRows).toHaveCount(2);
 
     // The list shows the newest client first, thus the laptop is second
@@ -124,7 +120,7 @@ test.describe("the app KI-Agenten", () => {
     await clickUntilVisible(
       clientRows
         .nth(1)
-        .getByRole("button", { name: `${CIMD_CLIENT_NAME} umbenennen` }),
+        .getByRole("button", { name: `${MCP_CLIENT_NAME} umbenennen` }),
       renameDialog,
     );
     await renameDialog.getByLabel("Name").fill("Laptop");
@@ -167,7 +163,6 @@ test.describe("the app KI-Agenten", () => {
   test("only an admin in admin mode can enable admin mode for a client, and it gives the client all permissions", async ({
     page,
     prisma,
-    cimdServer,
     authorizeMcpClient,
     connectMcpClient,
     enableAdminMode,
@@ -178,11 +173,11 @@ test.describe("the app KI-Agenten", () => {
       admin: true,
     });
     const adminModeSwitch = page.getByRole("checkbox", {
-      name: `Admin-Modus für ${CIMD_CLIENT_NAME}`,
+      name: `Admin-Modus für ${MCP_CLIENT_NAME}`,
     });
     const clientRow = page
       .getByRole("row")
-      .filter({ hasText: cimdServer.host });
+      .filter({ hasText: MCP_CLIENT_HOST });
 
     await authorizeMcpClient(member.user);
     await page.goto(CLIENTS_PAGE);
@@ -206,7 +201,7 @@ test.describe("the app KI-Agenten", () => {
     await expect(adminModeSwitch).not.toBeChecked();
 
     const toolsButton = clientRow.getByRole("button", {
-      name: `Tools von ${CIMD_CLIENT_NAME} bearbeiten`,
+      name: `Tools von ${MCP_CLIENT_NAME} bearbeiten`,
     });
     const toolsDialog = page.getByRole("dialog", { name: "Tools bearbeiten" });
     const adminToolSwitch = toolsDialog.getByRole("checkbox", {
@@ -237,7 +232,6 @@ test.describe("the app KI-Agenten", () => {
     page,
     context,
     prisma,
-    cimdServer,
     signIn,
     authorizeMcpClient,
   }) => {
@@ -263,11 +257,11 @@ test.describe("the app KI-Agenten", () => {
     await expect(page.getByText("Assuming mcp-vertretener")).toBeVisible();
     const clientRow = page
       .getByRole("row")
-      .filter({ hasText: cimdServer.host });
+      .filter({ hasText: MCP_CLIENT_HOST });
     await expect(clientRow).toBeVisible();
     await expect(
       clientRow.getByRole("button", {
-        name: `Tools von ${CIMD_CLIENT_NAME} bearbeiten`,
+        name: `Tools von ${MCP_CLIENT_NAME} bearbeiten`,
       }),
     ).toBeVisible();
   });
