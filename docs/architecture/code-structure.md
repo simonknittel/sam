@@ -36,7 +36,7 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 | `mcp` | interface adapter | The [MCP server](./mcp-server.md): the tools, the skills, the request handler and the files for AI agents | `api-contract`, `application`, `domain`, `database` |
 | `remote-control-program-runtime` | interface adapter | The core of the [browser runtime](./remote-control-program/README.md#browser-runtime) of the Remote Control Program. No `next` and no `react`. | `domain` |
 
-Five callers use the use cases of `application`: the Next.js app, the API service, the MCP server (which the API service mounts at `/mcp`), the Lambda functions and the relay service. Each caller has a composition root that builds its `ApplicationContext`. A port that a host does not have is null there.
+Six callers use the use cases of `application`: the Next.js app, the API service, the MCP server (which the API service mounts at `/mcp`), the login service, the Lambda functions and the relay service. Each caller has a composition root that builds its `ApplicationContext`. A port that a host does not have is null there.
 
 ### Inside the Next.js app
 
@@ -79,6 +79,10 @@ The spans of the use cases are lost here: the functions use the no-op tracer of 
 
 The relay service holds only host code: the composition root (`applicationContext.ts`), the WebSocket server, the internal endpoints, the limits and the delivery to Soketi (see its [README](../../pnpm-monorepo/apps/relay/README.md)). It has no session: it builds the actor of each connection from its token. The test `apps/relay/src/boundaries.test.ts` enforces the Prisma rule.
 
+### Inside the login service
+
+The login service holds only host code: the composition root (`applicationContext.ts`), the adapter between the library `oidc-provider` and the use cases, and the pages (see its [README](../../pnpm-monorepo/apps/auth/README.md)). The test `apps/auth/src/boundaries.test.ts` enforces the Prisma rule.
+
 ### Outside of the monorepo
 
 | Location | Content |
@@ -98,6 +102,7 @@ flowchart TB
   subgraph hosts [Hosts]
     app["apps/app (Next.js)"]
     api["apps/api"]
+    auth["apps/auth"]
     lambda["apps/lambda"]
     relay["apps/relay"]
   end
@@ -106,6 +111,7 @@ flowchart TB
     nextAdapters["Server actions, tRPC, route handlers"]
     client["packages/api-contract (client)"]
     apiRoutes["Routes of the API service"]
+    authPages["Pages and storage of the login service"]
     lambdaHandlers["Lambda handlers"]
     relayServer["WebSocket server and internal endpoints"]
     mcp["packages/mcp"]
@@ -133,11 +139,14 @@ flowchart TB
   app --> runtime
   app --> client
   api --> apiRoutes
+  auth --> authPages
+  auth --> mcp
   lambda --> lambdaHandlers
   relay --> relayServer
   nextAdapters --> application
   client -. HTTP .-> apiRoutes
   apiRoutes --> application
+  authPages --> application
   application --> contract
   lambdaHandlers --> application
   relayServer --> application
@@ -166,9 +175,9 @@ Each package except `database` and `emails` (they have no test runner) has the t
 
 - **Domain** (`domain`, `emails`, `wiki-editor`): the rules, without other I/O than the database. The packages create no database client and read no environment. A function that reads or writes the database takes the client or the transaction of its caller, for example a row lock or a transaction step. Prisma types and selects are permitted. `wiki-editor` is a separate package, because inside `domain` it would pull Tiptap into the Lambda functions. `emails` is a separate package, because email templates are presentation, not rules.
 - **Use cases** (`application`): `(context, actor, input) => output`, with the context and its ports as the [package README](../../pnpm-monorepo/packages/application/README.md) describes them. The use cases check the permissions, thus a new host cannot forget a check. The schemas of their inputs and outputs are in `api-contract` for the modules of the API service, and next to the use case for the others. The use cases call Prisma directly; there are no repository ports. This is the one intentional break of the dependency rule.
-- **Adapters**: the server actions and tRPC procedures of the Next.js app, the routes of the API service, the MCP tools and request handler, the Lambda handlers, the WebSocket server and the internal endpoints of the relay service. They parse the transport-specific input, call the use cases and map the typed errors. The browser runtime (`remote-control-program-runtime`) is an adapter that calls no use case: it sends the data of the game to the relay service.
+- **Adapters**: the server actions and tRPC procedures of the Next.js app, the routes of the API service, the pages and the storage of the login service, the MCP tools and request handler, the Lambda handlers, the WebSocket server and the internal endpoints of the relay service. They parse the transport-specific input, call the use cases and map the typed errors. The browser runtime (`remote-control-program-runtime`) is an adapter that calls no use case: it sends the data of the game to the relay service.
 - **Infrastructure** (`database`, `changelog`, `infrastructure`): the Prisma schema and client, the changelog entries, and the shared implementations of the ports. Each host composes the implementations in its composition root.
-- **Hosts**: the deployables. Each host has one composition root and its own tracer. The API service and the relay service share the logger, the start and the controlled stop (`createJsonLogger()` and `hosting/` of `infrastructure`).
+- **Hosts**: the deployables. Each host has one composition root and its own tracer. The API service, the login service and the relay service share the logger, the start and the controlled stop (`createJsonLogger()` and `hosting/` of `infrastructure`).
 
 The names of Clean Architecture and their locations in the code:
 
@@ -180,7 +189,7 @@ The names of Clean Architecture and their locations in the code:
 | Port                                                         | A field of `ApplicationContext` ([`context.ts`](../../pnpm-monorepo/packages/application/src/context.ts))                                                                                   |
 | Driven adapter                                               | The implementations of the ports in `infrastructure` and in the composition roots                                                                                                           |
 | Driving adapter                                              | The server actions, the tRPC procedures and the route handlers of the Next.js app, the routes of the API service, the MCP tools, the Lambda handlers, the WebSocket server and the internal endpoints of the relay service |
-| Composition root                                             | `apps/app/src/modules/application`, `apps/api/src/applicationContext.ts`, `apps/lambda/src/common/createApplicationContext.ts` and `apps/relay/src/applicationContext.ts`                                                         |
+| Composition root                                             | `apps/app/src/modules/application`, `apps/api/src/applicationContext.ts`, `apps/auth/src/applicationContext.ts`, `apps/lambda/src/common/createApplicationContext.ts` and `apps/relay/src/applicationContext.ts`                                                         |
 
 ## Open items
 

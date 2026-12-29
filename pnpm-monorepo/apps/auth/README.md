@@ -22,6 +22,7 @@ The library `oidc-provider` implements the protocol. This host connects it to th
 
 - Turn off a feature of `oidc-provider` that no client uses. The default of `devInteractions` is on, and its pages accept each password.
 - A new path of the library must be in `PROVIDER_ROUTES`.
+- The pages have the look of SAM. `src/pages/style.ts` copies the values of the components of the app, thus a change of the design needs both.
 - The pages have no script. The box of a tool group works with CSS, and the server applies it.
 - The header `form-action` of the consent page must permit the address of the client, because a browser also checks the redirect after the form.
 
