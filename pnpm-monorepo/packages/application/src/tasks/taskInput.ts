@@ -1,3 +1,7 @@
+import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import {
   SILC_VALUE_MAXIMUM,
@@ -8,10 +12,6 @@ import {
   TASK_TITLE_MAX_LENGTH,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import { idSchema } from "../pagination.js";
 import { TaskRewardKind, TaskVisibilityKind } from "./taskOutput.js";
 

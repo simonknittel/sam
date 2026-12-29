@@ -6,11 +6,11 @@ import {
 import { RecordStatus } from "@/modules/common/utils/statusFilter";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
-  listPenaltyEntries,
   MAXIMUM_PAGE_LIMIT,
   PenaltyEntryStatus,
   type PenaltyEntryOutput,
-} from "@sam-monorepo/application";
+} from "@sam-monorepo/api-contract";
+import { listPenaltyEntries } from "@sam-monorepo/application";
 import { type Citizen } from "@sam-monorepo/database/client";
 
 /** All pages: the tab of the citizen has no pagination */

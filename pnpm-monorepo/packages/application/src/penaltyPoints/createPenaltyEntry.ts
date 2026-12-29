@@ -1,42 +1,20 @@
+import {
+  PenaltyEntryErrorMessage,
+  type createPenaltyEntryInputSchema,
+  type PenaltyEntryOutput,
+} from "@sam-monorepo/api-contract";
 import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
-import * as z from "zod";
+import type * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
-import { idSchema } from "../pagination.js";
 import { CitizenErrorMessage } from "../spynet/citizenErrors.js";
 import { withSpan } from "../withSpan.js";
-import { PenaltyEntryErrorMessage } from "./penaltyEntryErrors.js";
 import {
   PENALTY_ENTRY_SELECT,
   toPenaltyEntryOutput,
-  type PenaltyEntryOutput,
 } from "./penaltyEntryOutput.js";
-
-/** The length of the text field of the form */
-const MAXIMUM_REASON_LENGTH = 512;
-
-export const createPenaltyEntryInputSchema = z.object({
-  citizen_id: idSchema.describe("The citizen who gets the penalty points."),
-  // The database column is a 32-bit integer
-  points: z.int32().min(1),
-  reason: z
-    .string()
-    .trim()
-    .max(MAXIMUM_REASON_LENGTH)
-    .optional()
-    .describe("Why the citizen gets the points."),
-  expires_at: dateTimeInputSchema
-    .optional()
-    .describe(
-      `When the points expire. ${DATE_TIME_INPUT_DESCRIPTION} Without it, the points never expire.`,
-    ),
-});
 
 /** Also needs `citizen;read`, like the citizen picker of the form */
 export const createPenaltyEntry = (

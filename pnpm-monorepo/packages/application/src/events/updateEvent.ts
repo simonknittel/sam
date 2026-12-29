@@ -1,4 +1,8 @@
 import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
+import {
   EventActivityType,
   EventSource,
   EventVisibility,
@@ -13,10 +17,6 @@ import * as z from "zod";
 import { getAccessOwnerId, toAccessGrants } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import {
   ConflictError,
   ForbiddenError,

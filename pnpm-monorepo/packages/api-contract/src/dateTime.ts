@@ -40,3 +40,15 @@ export const dateTimeInputSchema = z
     }
   })
   .describe(DATE_TIME_INPUT_DESCRIPTION);
+
+/** An instant in UTC, for example `2026-10-17T18:00:00.000Z` */
+export const dateTimeOutputSchema = z.iso.datetime();
+
+/**
+ * Only for the first-party routes: an ISO string on the network, and a `Date`
+ * in the service and in the client
+ */
+export const dateCodec = z.codec(z.iso.datetime(), z.date(), {
+  decode: (value) => new Date(value),
+  encode: (value) => value.toISOString(),
+});

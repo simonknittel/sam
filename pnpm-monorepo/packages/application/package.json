@@ -18,6 +18,7 @@
   "dependencies": {
     "@opentelemetry/api": "1.9.1",
     "@paralleldrive/cuid2": "3.3.0",
+    "@sam-monorepo/api-contract": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
     "@sam-monorepo/wiki-editor": "workspace:*",

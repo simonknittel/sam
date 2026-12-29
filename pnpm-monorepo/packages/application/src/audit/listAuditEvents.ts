@@ -1,3 +1,7 @@
+import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   HIGH_VOLUME_AUDIT_EVENT_TYPES,
@@ -11,10 +15,6 @@ import {
   type CitizenReference,
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import {
   cursorSchema,
   idSchema,

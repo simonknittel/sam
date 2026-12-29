@@ -1,7 +1,6 @@
 import * as z from "zod";
 
-/** An instant in UTC, for example `2026-10-17T18:00:00.000Z` */
-export const dateTimeOutputSchema = z.iso.datetime();
+export { dateTimeOutputSchema } from "@sam-monorepo/api-contract";
 
 export const citizenReferenceSchema = z.strictObject({
   id: z.string(),

@@ -1,3 +1,4 @@
+import { DATE_TIME_INPUT_DESCRIPTION } from "@sam-monorepo/api-contract";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
@@ -19,7 +20,6 @@ import { requireValidAccessGrants } from "../access/accessGrantsValidation.js";
 import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
 import { ValidationError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { idSchema } from "../pagination.js";

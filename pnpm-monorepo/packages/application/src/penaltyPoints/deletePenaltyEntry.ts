@@ -1,25 +1,23 @@
 import {
+  PenaltyEntryErrorMessage,
+  type deletePenaltyEntryInputSchema,
+  type PenaltyEntryOutput,
+} from "@sam-monorepo/api-contract";
+import {
   AuditEventType,
   isExpired,
   NotificationKind,
 } from "@sam-monorepo/domain";
-import * as z from "zod";
+import type * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
-import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
-import { PenaltyEntryErrorMessage } from "./penaltyEntryErrors.js";
 import {
   PENALTY_ENTRY_SELECT,
   toPenaltyEntryOutput,
-  type PenaltyEntryOutput,
 } from "./penaltyEntryOutput.js";
-
-export const deletePenaltyEntryInputSchema = z.object({
-  penalty_entry_id: idSchema.describe("The id of the penalty entry."),
-});
 
 export const deletePenaltyEntry = (
   context: ApplicationContext,

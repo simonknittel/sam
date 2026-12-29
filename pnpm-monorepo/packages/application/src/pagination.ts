@@ -1,35 +1,14 @@
-import { CursorDirection, RECORD_ID_PATTERN } from "@sam-monorepo/domain";
-import * as z from "zod";
+import { PaginationErrorMessage } from "@sam-monorepo/api-contract";
+import { CursorDirection } from "@sam-monorepo/domain";
 import { ValidationError } from "./errors.js";
 
-export const DEFAULT_PAGE_LIMIT = 25;
-
-export const MAXIMUM_PAGE_LIMIT = 100;
-
-/**
- * A cursor is an id, a key or a merged cursor (a date, a source key and an
- * id, see `encodeCursor` of the domain package). These are much shorter.
- */
-const MAXIMUM_CURSOR_LENGTH = 256;
-
-export const pageLimitSchema = z
-  .int()
-  .min(1)
-  .max(MAXIMUM_PAGE_LIMIT)
-  .default(DEFAULT_PAGE_LIMIT)
-  .describe("The maximum number of items in the result.");
-
-export const cursorSchema = z
-  .string()
-  .min(1)
-  .max(MAXIMUM_CURSOR_LENGTH)
-  .describe("The next_cursor of the previous result.");
-
-/** See `RECORD_ID_PATTERN` and `flowIdSchema` */
-export const idSchema = z
-  .string()
-  .regex(RECORD_ID_PATTERN)
-  .describe("An id from an earlier result.");
+export {
+  cursorSchema,
+  DEFAULT_PAGE_LIMIT,
+  idSchema,
+  MAXIMUM_PAGE_LIMIT,
+  pageLimitSchema,
+} from "@sam-monorepo/api-contract";
 
 export enum UnknownCursorBehavior {
   /** A `ValidationError`: the MCP tools send only the cursors of a result */
@@ -121,7 +100,7 @@ export const paginateByCursor = <Item>(
     );
     if (cursorIndex === -1) {
       if (unknownCursor === UnknownCursorBehavior.Reject)
-        throw new ValidationError("Unknown cursor");
+        throw new ValidationError(PaginationErrorMessage.UnknownCursor);
 
       knownCursor = null;
     }
@@ -187,7 +166,7 @@ export const paginateByDatabaseCursor = async <
 
   if (cursor && rows.length === 0 && !(await isKnownCursor(cursor))) {
     if (unknownCursor === UnknownCursorBehavior.Reject)
-      throw new ValidationError("Unknown cursor");
+      throw new ValidationError(PaginationErrorMessage.UnknownCursor);
 
     return paginateByDatabaseCursor(
       { pageSize, direction, unknownCursor },

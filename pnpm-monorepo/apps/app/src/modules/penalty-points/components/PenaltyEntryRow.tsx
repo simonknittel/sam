@@ -5,7 +5,7 @@ import { formatDate } from "@/modules/common/utils/formatDate";
 import type {
   PenaltyEntryCitizenOutput,
   PenaltyEntryOutput,
-} from "@sam-monorepo/application";
+} from "@sam-monorepo/api-contract";
 import clsx from "clsx";
 import { DeletePenaltyEntry } from "./DeletePenaltyEntry";
 

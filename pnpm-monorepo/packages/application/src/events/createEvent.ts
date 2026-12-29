@@ -1,3 +1,7 @@
+import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
 import { EventActivityType, EventSource } from "@sam-monorepo/database/browser";
 import type { AuditEventInput } from "@sam-monorepo/domain";
 import {
@@ -18,10 +22,6 @@ import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js
 import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import { ValidationError } from "../errors.js";
 import {
   copyContainerContent,

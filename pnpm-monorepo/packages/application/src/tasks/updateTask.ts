@@ -1,3 +1,4 @@
+import { DATE_TIME_INPUT_DESCRIPTION } from "@sam-monorepo/api-contract";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
@@ -8,7 +9,6 @@ import {
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
-import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { requireVisibleRoles } from "../roles/roleVisibility.js";

@@ -1,27 +1,12 @@
+import type {
+  PenaltyEntryCitizenOutput,
+  PenaltyEntryOutput,
+} from "@sam-monorepo/api-contract";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   CITIZEN_REFERENCE_SELECT,
   type CitizenReferenceRow,
 } from "../citizenReference.js";
-
-export interface PenaltyEntryCitizenOutput {
-  readonly id: string;
-  /** Null for a deleted citizen: the app does not show its handle */
-  readonly handle: string | null;
-  readonly deleted_at: string | null;
-}
-
-export interface PenaltyEntryOutput {
-  readonly id: string;
-  readonly citizen: PenaltyEntryCitizenOutput;
-  readonly points: number;
-  readonly reason: string | null;
-  readonly created_at: string;
-  readonly created_by: PenaltyEntryCitizenOutput | null;
-  /** Null for an entry that never expires */
-  readonly expires_at: string | null;
-  readonly deleted_at: string | null;
-}
 
 export const PENALTY_ENTRY_SELECT = {
   id: true,

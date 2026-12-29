@@ -1,47 +1,20 @@
+import {
+  PenaltyEntryStatus,
+  type listPenaltyEntriesInputSchema,
+  type ListPenaltyEntriesOutput,
+} from "@sam-monorepo/api-contract";
 import type { Prisma } from "@sam-monorepo/database/client";
 import { getExpiredWhere } from "@sam-monorepo/domain";
-import * as z from "zod";
+import type * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError } from "../errors.js";
-import {
-  cursorSchema,
-  idSchema,
-  pageLimitSchema,
-  paginateByDatabaseCursor,
-  type PageOptions,
-} from "../pagination.js";
+import { paginateByDatabaseCursor, type PageOptions } from "../pagination.js";
 import { buildActivePenaltyEntryWhere } from "./activePenaltyEntryWhere.js";
 import {
   PENALTY_ENTRY_SELECT,
   toPenaltyEntryOutput,
-  type PenaltyEntryOutput,
 } from "./penaltyEntryOutput.js";
-
-export enum PenaltyEntryStatus {
-  Active = "active",
-  Inactive = "inactive",
-  NotDeleted = "not_deleted",
-  Deleted = "deleted",
-}
-
-export const listPenaltyEntriesInputSchema = z.object({
-  status: z
-    .enum(PenaltyEntryStatus)
-    .default(PenaltyEntryStatus.Active)
-    .describe(
-      "active: not expired and not deleted. inactive: expired and not deleted. not_deleted: active and inactive. deleted: only the deleted entries.",
-    ),
-  citizen_id: idSchema.optional().describe("Only the entries of this citizen."),
-  limit: pageLimitSchema,
-  cursor: cursorSchema.optional(),
-});
-
-export interface ListPenaltyEntriesOutput {
-  readonly entries: PenaltyEntryOutput[];
-  readonly next_cursor: string | null;
-  readonly previous_cursor: string | null;
-}
 
 const buildStatusWhere = (
   status: PenaltyEntryStatus,

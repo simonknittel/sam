@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
  * `infrastructure`, the implementations of the ports
  */
 const FORBIDDEN_IMPORT =
-  /^(?:next|next\/.*|react|react\/.*|react-dom|react-dom\/.*|server-only|@\/.*|@sam-monorepo\/(?:app|lambda|collab|scripts|playwright|infrastructure)(?:\/.*)?)$/;
+  /^(?:next|next\/.*|react|react\/.*|react-dom|react-dom\/.*|server-only|@\/.*|@sam-monorepo\/(?:app|lambda|collab|scripts|playwright|infrastructure)(?:\/.*)?|@sam-monorepo\/api-contract\/.*)$/;
 
 /** Static imports, re-exports, side-effect imports and dynamic imports */
 const IMPORT_SPECIFIER =
@@ -15,6 +15,7 @@ const IMPORT_SPECIFIER =
 
 /** The dependency directions of `docs/architecture/code-structure.md` */
 const ALLOWED_PACKAGES = [
+  "@sam-monorepo/api-contract",
   "@sam-monorepo/application",
   "@sam-monorepo/database",
   "@sam-monorepo/domain",

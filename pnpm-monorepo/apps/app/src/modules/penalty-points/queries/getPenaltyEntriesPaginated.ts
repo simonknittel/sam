@@ -5,9 +5,9 @@ import {
 } from "@/modules/application";
 import { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
+import { PenaltyEntryStatus } from "@sam-monorepo/api-contract";
 import {
   listPenaltyEntries,
-  PenaltyEntryStatus,
   UnknownCursorBehavior,
 } from "@sam-monorepo/application";
 import { cache } from "react";

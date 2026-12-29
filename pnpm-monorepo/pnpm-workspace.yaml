@@ -66,6 +66,7 @@ allowBuilds:
   "@sam-monorepo/database@file:packages/database": false
   # Same reasoning as for the database package: the postinstall (tsc) already
   # runs as a workspace project lifecycle.
+  "@sam-monorepo/api-contract@file:packages/api-contract": false
   "@sam-monorepo/application@file:packages/application": false
   "@sam-monorepo/domain@file:packages/domain": false
   "@sam-monorepo/infrastructure@file:packages/infrastructure": false

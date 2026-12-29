@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",
+    "@sam-monorepo/api-contract": "workspace:*",
     "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",

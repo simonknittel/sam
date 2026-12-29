@@ -3,9 +3,9 @@
 import { createUseCaseAction } from "@/modules/application";
 import {
   createPenaltyEntryInputSchema,
-  createPenaltyEntry as createPenaltyEntryUseCase,
   PenaltyEntryErrorMessage,
-} from "@sam-monorepo/application";
+} from "@sam-monorepo/api-contract";
+import { createPenaltyEntry as createPenaltyEntryUseCase } from "@sam-monorepo/application";
 
 export const createPenaltyEntry = createUseCaseAction({
   name: "createPenaltyEntry",

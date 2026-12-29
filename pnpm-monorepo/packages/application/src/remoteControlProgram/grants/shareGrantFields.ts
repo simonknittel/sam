@@ -1,3 +1,7 @@
+import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   ACTION_CAPABILITY_IDS,
@@ -27,10 +31,6 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../../dateTime.js";
 import { ValidationError } from "../../errors.js";
 import { idSchema } from "../../pagination.js";
 import { requireVisibleRoles } from "../../roles/roleVisibility.js";

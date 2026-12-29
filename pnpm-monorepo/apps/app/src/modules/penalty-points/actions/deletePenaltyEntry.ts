@@ -1,10 +1,8 @@
 "use server";
 
 import { createUseCaseAction } from "@/modules/application";
-import {
-  deletePenaltyEntryInputSchema,
-  deletePenaltyEntry as deletePenaltyEntryUseCase,
-} from "@sam-monorepo/application";
+import { deletePenaltyEntryInputSchema } from "@sam-monorepo/api-contract";
+import { deletePenaltyEntry as deletePenaltyEntryUseCase } from "@sam-monorepo/application";
 
 export const deletePenaltyEntry = createUseCaseAction({
   name: "deletePenaltyEntry",

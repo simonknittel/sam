@@ -1,10 +1,10 @@
 import {
-  createPenaltyEntry,
   createPenaltyEntryInputSchema,
-} from "@sam-monorepo/application";
+  penaltyEntryOutputSchema,
+} from "@sam-monorepo/api-contract";
+import { createPenaltyEntry } from "@sam-monorepo/application";
 import { defineTool } from "../../toolDefinition.js";
 import { ToolGroup } from "../../toolGroup.js";
-import { penaltyEntryOutputSchema } from "./penaltyEntryOutputSchema.js";
 
 export const createPenaltyEntryTool = defineTool({
   name: "create_penalty_entry",

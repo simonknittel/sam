@@ -3,7 +3,7 @@ import {
   RecordStatus,
   statusFilter,
 } from "@/modules/common/utils/statusFilter";
-import { PenaltyEntryStatus } from "@sam-monorepo/application";
+import { PenaltyEntryStatus } from "@sam-monorepo/api-contract";
 
 export const penaltyEntryListFilters = defineListFilters(
   {

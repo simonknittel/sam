@@ -58,7 +58,10 @@ export interface ToolDefinition<
    */
   readonly readAuditEventType?: ReadAuditEventType;
   readonly inputSchema: InputSchema;
-  /** A strict object (`z.strictObject()`) also for the nested objects */
+  /**
+   * A schema of `api-contract`, or a strict object (`z.strictObject()`), also
+   * for the nested objects
+   */
   readonly outputSchema: OutputSchema;
   /**
    * True when the actor has at least one of the permissions that the tool can

@@ -1,15 +1,14 @@
 import {
-  listPenaltyEntries,
   listPenaltyEntriesInputSchema,
-} from "@sam-monorepo/application";
+  listPenaltyEntriesOutputSchema,
+} from "@sam-monorepo/api-contract";
+import { listPenaltyEntries } from "@sam-monorepo/application";
 import { AuditEventType } from "@sam-monorepo/domain";
-import * as z from "zod";
 import {
   defineTool,
   READ_ONLY_TOOL_ANNOTATIONS,
 } from "../../toolDefinition.js";
 import { ToolGroup } from "../../toolGroup.js";
-import { penaltyEntryOutputSchema } from "./penaltyEntryOutputSchema.js";
 
 export const listPenaltyEntriesTool = defineTool({
   name: "list_penalty_entries",
@@ -20,10 +19,7 @@ export const listPenaltyEntriesTool = defineTool({
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.PENALTY_ENTRIES_LISTED,
   inputSchema: listPenaltyEntriesInputSchema,
-  outputSchema: z.strictObject({
-    entries: z.array(penaltyEntryOutputSchema),
-    next_cursor: z.string().nullable(),
-  }),
+  outputSchema: listPenaltyEntriesOutputSchema.omit({ previous_cursor: true }),
   isVisible: (actor) =>
     actor.authorize("penaltyEntry", "read") ||
     (actor.authorize("ownPenaltyEntry", "read") &&

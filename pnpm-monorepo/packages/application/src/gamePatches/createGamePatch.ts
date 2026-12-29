@@ -1,11 +1,11 @@
+import {
+  DATE_TIME_INPUT_DESCRIPTION,
+  dateTimeInputSchema,
+} from "@sam-monorepo/api-contract";
 import { AuditEventType } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  DATE_TIME_INPUT_DESCRIPTION,
-  dateTimeInputSchema,
-} from "../dateTime.js";
 import { rethrowUniqueConstraintFailed } from "../errors.js";
 import { withSpan } from "../withSpan.js";
 import { GamePatchErrorMessage } from "./gamePatchErrors.js";

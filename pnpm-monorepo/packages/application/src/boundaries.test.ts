@@ -7,10 +7,11 @@ import { expect, test } from "vitest";
  * without Next.js and without React. Thus the package must not import them,
  * the modules of the app (`@/…`), `server-only` (a marker of Next.js) or a
  * host. The packages `infrastructure` and `mcp` are in the layers above this
- * package: they import it, thus it must not import them.
+ * package: they import it, thus it must not import them. The use cases use the
+ * schemas of `api-contract`, but they do not know the routes and the client.
  */
 const FORBIDDEN_IMPORT =
-  /^(?:next|next\/.*|react|react\/.*|react-dom|react-dom\/.*|server-only|@\/.*|@sam-monorepo\/(?:app|lambda|collab|scripts|playwright|infrastructure|mcp)(?:\/.*)?)$/;
+  /^(?:next|next\/.*|react|react\/.*|react-dom|react-dom\/.*|server-only|@\/.*|@sam-monorepo\/(?:app|lambda|collab|scripts|playwright|infrastructure|mcp)(?:\/.*)?|@sam-monorepo\/api-contract\/.*)$/;
 
 /** Static imports, re-exports, side-effect imports and dynamic imports */
 const IMPORT_SPECIFIER =
@@ -18,6 +19,7 @@ const IMPORT_SPECIFIER =
 
 /** The dependency directions of `docs/architecture/code-structure.md` */
 const ALLOWED_PACKAGES = [
+  "@sam-monorepo/api-contract",
   "@sam-monorepo/database",
   "@sam-monorepo/domain",
   "@sam-monorepo/wiki-editor",
