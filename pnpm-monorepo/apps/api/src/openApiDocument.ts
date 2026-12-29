@@ -33,7 +33,7 @@ const jsonSchemaOptions: Parameters<typeof createJsonSchemaTransform>[0] = {
 
 const transform = createJsonSchemaTransform(jsonSchemaOptions);
 
-/** The OpenAPI document of the public routes. Register it before the routes. */
+/** Collects the routes of `/v1`. Register it before the routes. */
 export const registerOpenApiDocument = async (server: FastifyInstance) => {
   await server.register(fastifySwagger, {
     openapi: {
@@ -57,7 +57,10 @@ export const registerOpenApiDocument = async (server: FastifyInstance) => {
         : { schema: { hide: true }, url: document.url },
     transformObject: createJsonSchemaTransformObject(jsonSchemaOptions),
   });
+};
 
+/** The proxy does not publish the path */
+export const registerOpenApiRoute = (server: FastifyInstance) => {
   server.get(OPEN_API_PATH, { schema: { hide: true } }, async () =>
     server.swagger(),
   );
