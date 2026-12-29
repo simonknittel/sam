@@ -36,24 +36,23 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 | `mcp` | interface adapter | The [MCP server](./mcp-server.md): the tools, the skills, the request handler and the files for AI agents | `api-contract`, `application`, `domain`, `database` |
 | `remote-control-program-runtime` | interface adapter | The core of the [browser runtime](./remote-control-program/README.md#browser-runtime) of the Remote Control Program. No `next` and no `react`. | `domain` |
 
-Five callers use the use cases of `application`: the Next.js app, the API service, the MCP server (which the app mounts at `/api/mcp`), the Lambda functions and the relay service. Each caller has a composition root that builds its `ApplicationContext`. A port that a host does not have is null there.
+Five callers use the use cases of `application`: the Next.js app, the API service, the MCP server (which the API service mounts at `/mcp`), the Lambda functions and the relay service. Each caller has a composition root that builds its `ApplicationContext`. A port that a host does not have is null there.
 
 ### Inside the Next.js app
 
 `apps/app/src/modules/<feature>/` holds the code of a feature: `queries/` (reads), `actions/` (server actions, the writes), `components/`, `utils/`. `apps/app/src/app/` holds the routes and the pages, which compose the modules.
 
-Four modules are adapters of the packages, not features:
+Three modules are adapters of the packages, not features:
 
 - `modules/application`: the composition root. It also maps the session to the actor of the use cases, and the typed errors to the responses of the app.
-- `modules/oauth`: the consent page, the token and revocation endpoints and the metadata documents.
-- `modules/mcp`: the `/api/mcp` route.
+- `modules/oauth`: the OAuth login for the installed versions of the desktop companion that do not know the [login service](./login-service.md#clients).
 - `modules/mcp-settings`: the app KI-Agenten.
 
 Each feature module has a thin wrapper per query or action: it builds the actor from the session, calls the use case, and does the app-specific parts (React `cache()`, `FormData` parsing, translations, `refresh()`, `forbidden()`).
 
 **The app manifest.** `modules/apps/utils/INTEGRATED_APPS.tsx` configures each app in one entry, for example its tile, its access rule, its tabs and its create forms. The start page, Ctrl+K and the navigation read it. The server resolves what the viewer may use and gives only that to the client. Each page of an app calls `authorizeAppPage()` with the id of the app, and keeps its own checks of tabs and items. The external apps are not in the manifest: they come from the database.
 
-**The modules of the API service.** The use cases of some modules run in the API service. Their queries use `getRequestApiClient()`, and their actions use `apiRequest` of `createUseCaseAction()`. The browser never calls the service. The ESLint configuration object `api-service-only` in `apps/app/eslint.config.mjs` has the list of these modules, and stops them from importing `application`.
+**The modules of the API service.** The use cases of some modules run in the API service. Their queries use `getRequestApiClient()`, their tRPC procedures use `getApiClient()`, and their actions use `apiRequest` of `createUseCaseAction()`. The browser never calls the service. The ESLint configuration object `api-service-only` in `apps/app/eslint.config.mjs` has the list of these modules, and stops them from importing `application`.
 
 **The Prisma rule.** Only the composition root (`modules/application`) and the auth zone (`modules/auth/server`) use the Prisma client. The ESLint configuration object `use-cases-only` in `apps/app/eslint.config.mjs` enforces this. Types from `@sam-monorepo/database/client` and enums from `@sam-monorepo/database/browser` are permitted.
 
@@ -62,7 +61,8 @@ Each feature module has a thin wrapper per query or action: it builds the actor 
 The API service holds only host code. A route of `api-contract` gives the path, the schemas and the answer, and the service connects it to one use case (see its [README](../../pnpm-monorepo/apps/api/README.md)).
 
 - **Two surfaces.** `/v1` is the public API. All its routes share this version, and it only gets additions: new routes, optional parameters, fields and enum values. A route that gets a replacement stays for at least 3 months. Until the first external app uses it, `/v1` is a preview and can change. `/internal` is only for the hosts of this repository and can change with each release (see [API service](../development/releasing.md#api-service)).
-- **Authentication.** Each request of a route has the credential of the calling host and the session token of the user. Only the health check and the OpenAPI document need no credential. The service makes the actor itself from the session, also for admin mode and an assumed user. It never trusts a user id of the caller.
+- **Public paths.** The [MCP server](./mcp-server.md), the files for AI agents, the connection tokens of the desktop companion and their OAuth metadata are not in `api-contract`. Like the health check and the OpenAPI document, they need no credential of a host: they are open, or need an access token of the [login service](./login-service.md) (see [Zones](../../pnpm-monorepo/apps/api/README.md#zones)).
+- **Authentication.** Each request of a route of `api-contract` has the credential of the calling host and the session token of the user. The service makes the actor itself from the session, also for admin mode and an assumed user. It never trusts a user id of the caller.
 - **Errors** are problem details (RFC 9457). The client makes the typed errors of `application` from them again.
 
 The test `apps/api/src/boundaries.test.ts` enforces the Prisma rule.
@@ -128,6 +128,7 @@ flowchart TB
   end
 
   app --> nextAdapters
+  api --> mcp
   app --> mcp
   app --> runtime
   app --> client
@@ -183,5 +184,5 @@ The names of Clean Architecture and their locations in the code:
 
 ## Open items
 
-- **The API service as the only backend.** The other modules, the login, the MCP server and the Lambda functions move out of the Next.js app and AWS (issues [#1643](https://github.com/simonknittel/sam/issues/1643), [#2360](https://github.com/simonknittel/sam/issues/2360), [#2361](https://github.com/simonknittel/sam/issues/2361) and [#2362](https://github.com/simonknittel/sam/issues/2362)).
+- **The API service as the only backend.** The other modules, the login and the Lambda functions move out of the Next.js app and AWS (issues [#1643](https://github.com/simonknittel/sam/issues/1643), [#2360](https://github.com/simonknittel/sam/issues/2360), [#2361](https://github.com/simonknittel/sam/issues/2361) and [#2362](https://github.com/simonknittel/sam/issues/2362)).
 - **OpenTelemetry in the Lambda functions** (see [Inside the Lambda functions](#inside-the-lambda-functions)). The X-Ray SDK is in maintenance mode.
