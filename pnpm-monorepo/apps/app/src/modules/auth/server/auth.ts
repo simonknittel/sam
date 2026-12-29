@@ -17,19 +17,21 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import {
   hasBirthdayTodaySafely,
   linkCitizenOfSignedInUser,
+  resolveSessionIdentity,
   sendDueFleetUpdateReminder,
   sendEmailConfirmation,
+  SESSION_USER_SELECT,
   triggerNotificationsAfterSave,
+  type EffectiveRoles,
 } from "@sam-monorepo/application";
 import { prisma } from "@sam-monorepo/database";
 import {
-  UserRole,
   type Citizen,
   type User as DatabaseUser,
+  type UserRole,
 } from "@sam-monorepo/database/client";
 import {
   ACTIVE_CITIZEN_WHERE,
-  ASSUMABLE_USER_WHERE,
   comparePermissionSets,
   getLocalDateKey,
   isMissingTwoFactorAuthentication,
@@ -53,7 +55,6 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { ASSUME_USER_COOKIE } from "../utils/adminCookies";
 import { getLoginErrorPath, LoginError } from "../utils/loginError";
-import { getEffectiveRoles, type EffectiveRoles } from "./getEffectiveRoles";
 
 declare module "next-auth" {
   interface Session extends DefaultSession {
@@ -131,37 +132,6 @@ export const createSession = async (
       ...session,
       createdAt: new Date(),
       userAgent: userAgent?.slice(0, USER_AGENT_MAXIMUM_LENGTH) ?? null,
-    },
-  });
-};
-
-/**
- * Admins can assume another user via the `assume_user` cookie (set by the
- * admin toolbar). The session is then built entirely from the assumed user,
- * so the whole app behaves as if they were logged in — including audit
- * attribution of mutations. The cookie is only honored when the user behind
- * the session token actually has the admin role and the two-factor
- * authentication of Discord. Without it, the own session of the admin stops
- * at the gate of the two-factor authentication.
- */
-const getAssumedUser = async (
-  sessionUser: AdapterUser,
-): Promise<DatabaseUser | null> => {
-  if (
-    sessionUser.role !== UserRole.ADMIN ||
-    sessionUser.discordTwoFactorEnabled !== true
-  )
-    return null;
-
-  const assumedUserId = (await cookies()).get(ASSUME_USER_COOKIE)?.value;
-  if (!assumedUserId || assumedUserId === sessionUser.id) return null;
-
-  // A session that fails to resolve would break every request of the admin
-  // until the cookie expires, thus an unassumable user is ignored.
-  return prisma.user.findFirst({
-    where: {
-      id: assumedUserId,
-      ...ASSUMABLE_USER_WHERE,
     },
   });
 };
@@ -431,54 +401,44 @@ const signInWithDiscord = async ({
 export const authOptions: NextAuthOptions = {
   callbacks: {
     session: async ({ session, user }) => {
-      const assumedUser = await getAssumedUser(user);
-      const effectiveUser = assumedUser ?? user;
-
-      const { accounts, citizen } = await prisma.user.findUniqueOrThrow({
-        where: {
-          id: effectiveUser.id,
+      const {
+        user: effectiveUser,
+        effectiveRoles,
+        assumedByAdminId,
+        discordTwoFactorEnabled,
+      } = await resolveSessionIdentity(
+        { prisma },
+        {
+          sessionUser: await prisma.user.findUniqueOrThrow({
+            where: { id: user.id },
+            select: SESSION_USER_SELECT,
+          }),
+          // Set by the admin toolbar
+          assumedUserId:
+            (await cookies()).get(ASSUME_USER_COOKIE)?.value ?? null,
         },
-        select: {
-          accounts: {
-            where: { provider: "discord" },
-            select: { providerAccountId: true },
-            take: 1,
-          },
-          citizen: {
-            select: {
-              id: true,
-              handle: true,
-              timezone: true,
-              birthdayDay: true,
-              birthdayMonth: true,
-              welcomedAt: true,
-            },
-          },
-        },
-      });
+      );
+      const { citizen } = effectiveUser;
 
-      let givenPermissionSets: PermissionSet[] = [];
-      let entity: Session["entity"] = null;
-      if (citizen) {
-        const effectiveRoles = await getEffectiveRoles(citizen.id);
-
-        givenPermissionSets = effectiveRoles.permissionSets;
-        entity = {
-          id: citizen.id,
-          handle: citizen.handle,
-          hasBirthdayToday: hasBirthdayTodaySafely(
-            { log },
-            citizen,
-            new Date(),
-          ),
-          roleAssignments: effectiveRoles.roleAssignments,
-          roleIds: [...effectiveRoles.roleIds],
-        };
-      }
+      const givenPermissionSets = effectiveRoles?.permissionSets ?? [];
+      const entity: Session["entity"] =
+        citizen && effectiveRoles
+          ? {
+              id: citizen.id,
+              handle: citizen.handle,
+              hasBirthdayToday: hasBirthdayTodaySafely(
+                { log },
+                citizen,
+                new Date(),
+              ),
+              roleAssignments: effectiveRoles.roleAssignments,
+              roleIds: [...effectiveRoles.roleIds],
+            }
+          : null;
 
       // Not while assuming another user: their presence data must stay correct
       if (
-        !assumedUser &&
+        !assumedByAdminId &&
         (!user.lastSeenAt ||
           getLocalDateKey(user.lastSeenAt, ORGANIZATION_TIMEZONE) !==
             getLocalDateKey(new Date(), ORGANIZATION_TIMEZONE))
@@ -494,7 +454,7 @@ export const authOptions: NextAuthOptions = {
       if (
         citizen &&
         !citizen.welcomedAt &&
-        !assumedUser &&
+        !assumedByAdminId &&
         user.emailVerified &&
         comparePermissionSets(
           { resource: "login", operation: "manage" },
@@ -503,7 +463,7 @@ export const authOptions: NextAuthOptions = {
         !isMissingTwoFactorAuthentication({
           userRole: user.role ?? null,
           permissionSets: givenPermissionSets,
-          discordTwoFactorEnabled: user.discordTwoFactorEnabled ?? null,
+          discordTwoFactorEnabled,
         })
       )
         await welcomeCitizen(citizen.id, user.id);
@@ -516,14 +476,14 @@ export const authOptions: NextAuthOptions = {
           name: effectiveUser.name,
           email: effectiveUser.email,
           image: effectiveUser.image,
-          role: effectiveUser.role ?? null,
+          role: effectiveUser.role,
           emailVerified: effectiveUser.emailVerified,
         },
-        discordId: accounts[0]?.providerAccountId ?? null,
-        discordTwoFactorEnabled: user.discordTwoFactorEnabled ?? null,
+        discordId: effectiveUser.accounts[0]?.providerAccountId ?? null,
+        discordTwoFactorEnabled,
         givenPermissionSets,
         entity,
-        assumedByAdminId: assumedUser ? user.id : null,
+        assumedByAdminId,
       };
     },
 

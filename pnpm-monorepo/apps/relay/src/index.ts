@@ -1,6 +1,6 @@
+import { createJsonLogger } from "@sam-monorepo/infrastructure";
 import * as z from "zod";
 import { parseRelayEnvironment, type RelayEnvironment } from "./env.js";
-import { createJsonLogger } from "./logger.js";
 import { startTelemetry } from "./telemetry.js";
 
 /**

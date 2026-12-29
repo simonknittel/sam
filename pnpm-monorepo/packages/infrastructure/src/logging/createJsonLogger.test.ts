@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createJsonLogger } from "./logger.js";
+import { createJsonLogger } from "./createJsonLogger.js";
 
 test("an error of the database client loses its message in the log", () => {
   const lines: string[] = [];

@@ -9,6 +9,7 @@ import {
   createPrismaAuditWriter,
   createPusherClient,
   createPusherRealtimeServer,
+  isDatabaseAvailable,
 } from "@sam-monorepo/infrastructure";
 import {
   createLocalJWKSet,
@@ -18,7 +19,7 @@ import {
 import * as z from "zod";
 import type { RelayEnvironment } from "./env.js";
 import type { ProgramSwitch } from "./programSwitch.js";
-import { ONE_MINUTE_MILLISECONDS, resolveWithin } from "./time.js";
+import { ONE_MINUTE_MILLISECONDS } from "./time.js";
 
 /** The maximum time of one request of the key set of the app */
 const KEY_SET_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
@@ -61,9 +62,6 @@ const keySetSchema = z.object({
 
 /** The maximum time of one request to the HTTP API of the realtime server */
 const REALTIME_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
-
-/** The maximum time of the query of the health check */
-const DATABASE_CHECK_TIMEOUT_MILLISECONDS = 2_000;
 
 interface RelayApplicationContextOptions {
   readonly environment: RelayEnvironment;
@@ -204,15 +202,7 @@ export const createRelayApplicationContext = ({
   return {
     context,
     keySet,
-    isDatabaseAvailable: () =>
-      resolveWithin(
-        prisma.$queryRaw`SELECT 1`.then(
-          () => true,
-          () => false,
-        ),
-        DATABASE_CHECK_TIMEOUT_MILLISECONDS,
-        false,
-      ),
+    isDatabaseAvailable: () => isDatabaseAvailable(prisma),
     disconnectDatabase: () => prisma.$disconnect(),
   };
 };

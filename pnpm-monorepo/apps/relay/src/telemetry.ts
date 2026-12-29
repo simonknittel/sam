@@ -1,10 +1,11 @@
-import { diag, DiagLogLevel, type DiagLogger } from "@opentelemetry/api";
+import { diag, DiagLogLevel } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import type { Logger } from "@sam-monorepo/application";
+import { createDiagLogger } from "@sam-monorepo/infrastructure";
 import type { RelayEnvironment } from "./env.js";
 import { createRelaySampler } from "./traceSampler.js";
 
@@ -14,24 +15,6 @@ export interface Telemetry {
   /** Sends the waiting spans and metrics, and then stops the SDK */
   readonly shutdown: () => Promise<void>;
 }
-
-/**
- * Writes the reports of the SDK (for example a refused export) as JSON
- * lines. Without a logger, telemetry disappears without any evidence.
- */
-const createDiagLogger = (log: Logger): DiagLogger => {
-  const ignore = () => undefined;
-
-  return {
-    error: (message, ...args) =>
-      log.error(`OpenTelemetry: ${message}`, { details: args.map(String) }),
-    warn: (message, ...args) =>
-      log.warn(`OpenTelemetry: ${message}`, { details: args.map(String) }),
-    info: ignore,
-    debug: ignore,
-    verbose: ignore,
-  };
-};
 
 /**
  * Starts the OpenTelemetry SDK with the metrics and the traces (decision 28

@@ -14,7 +14,10 @@ export enum ProblemCode {
   InvalidRequest = "invalid_request",
   Unauthenticated = "unauthenticated",
   Forbidden = "forbidden",
+  /** The target of the operation */
   NotFound = "not_found",
+  /** The service does not have the route, for example because it is older */
+  RouteNotFound = "route_not_found",
   Conflict = "conflict",
   /** The request agrees with the schema, but not with the current data */
   ValidationFailed = "validation_failed",
@@ -46,6 +49,7 @@ export const PROBLEM_KINDS: Readonly<Record<ProblemCode, ProblemKind>> = {
   [ProblemCode.Unauthenticated]: { status: 401, title: "Unauthorized" },
   [ProblemCode.Forbidden]: { status: 403, title: "Forbidden" },
   [ProblemCode.NotFound]: { status: 404, title: "Not Found" },
+  [ProblemCode.RouteNotFound]: { status: 404, title: "Not Found" },
   [ProblemCode.Conflict]: { status: 409, title: "Conflict" },
   [ProblemCode.ValidationFailed]: {
     status: 422,
@@ -107,6 +111,7 @@ export const toErrorOfProblem = ({
 
     case ProblemCode.InvalidRequest:
     case ProblemCode.Unauthenticated:
+    case ProblemCode.RouteNotFound:
     case ProblemCode.InternalError:
       return null;
 

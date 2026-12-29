@@ -1,3 +1,7 @@
+export {
+  authenticateSession,
+  type SessionCredentials,
+} from "./authenticateSession.js";
 export { AuthErrorMessage } from "./authErrors.js";
 export {
   confirmEmailWithToken,
@@ -29,10 +33,7 @@ export {
   findSessionIdByTokenInputSchema,
   type FindSessionIdByTokenInput,
 } from "./findSessionIdByToken.js";
-export {
-  getEffectiveRolesOfCitizen,
-  type EffectiveRoles,
-} from "./getEffectiveRolesOfCitizen.js";
+export type { EffectiveRoles } from "./getEffectiveRolesOfCitizen.js";
 export {
   listAssumableUsers,
   listAssumableUsersInputSchema,
@@ -57,7 +58,12 @@ export {
   requestEmailConfirmation,
   type RequestEmailConfirmationOutput,
 } from "./requestEmailConfirmation.js";
-
+export {
+  SESSION_USER_SELECT,
+  resolveSessionIdentity,
+  type SessionIdentity,
+  type SessionUserRow,
+} from "./sessionIdentity.js";
 export {
   startAssumingUser,
   startAssumingUserInputSchema,

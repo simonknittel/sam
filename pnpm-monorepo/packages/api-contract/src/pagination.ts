@@ -42,7 +42,9 @@ export const idSchema = z
 export const pageQueryShape = {
   limit: z.coerce
     .number<string>()
-    .pipe(z.int().min(1).max(MAXIMUM_PAGE_LIMIT))
+    .int()
+    .min(1)
+    .max(MAXIMUM_PAGE_LIMIT)
     .default(DEFAULT_PAGE_LIMIT)
     .describe("The maximum number of items in the result."),
   cursor: cursorSchema

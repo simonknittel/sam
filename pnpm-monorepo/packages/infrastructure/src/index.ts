@@ -11,6 +11,8 @@ export {
   createCollabClient,
   type CollabClientOptions,
 } from "./collab/createCollabClient.js";
+export { isDatabaseAvailable } from "./database/isDatabaseAvailable.js";
+export { resolveWithin } from "./database/resolveWithin.js";
 export {
   createDiscordGateway,
   type DiscordGatewayOptions,
@@ -30,6 +32,7 @@ export {
   type EventBridgeEmitterOptions,
   type EventBridgeEntry,
 } from "./eventbridge/createEventBridgeEmitter.js";
+export { createJsonLogger, describeError } from "./logging/createJsonLogger.js";
 export {
   createEventBridgeNotificationTrigger,
   type EventBridgeNotificationTriggerOptions,
@@ -74,3 +77,4 @@ export {
   createS3Storage,
   type S3StorageOptions,
 } from "./storage/createS3Storage.js";
+export { createDiagLogger } from "./telemetry/createDiagLogger.js";

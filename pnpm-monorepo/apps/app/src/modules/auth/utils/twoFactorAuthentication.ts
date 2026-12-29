@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 /**
  * During an assume, the session has the status of the admin, who always has it
- * (see `getAssumedUser()`).
+ * (see `resolveSessionIdentity()`).
  */
 export const isMissingTwoFactorAuthenticationOfSession = (session: Session) =>
   isMissingTwoFactorAuthentication({
