@@ -1,13 +1,25 @@
 import fastifySwagger from "@fastify/swagger";
-import { ApiSurface } from "@sam-monorepo/api-contract/routes";
+import { ApiSurface, problemSchema } from "@sam-monorepo/api-contract/routes";
 import type { FastifyInstance } from "fastify";
-import { createJsonSchemaTransform } from "fastify-type-provider-zod";
+import {
+  createJsonSchemaTransform,
+  createJsonSchemaTransformObject,
+} from "fastify-type-provider-zod";
+import * as z from "zod";
 
 export const OPEN_API_PATH = `${ApiSurface.Public}/openapi.json`;
 
 const SECURITY_SCHEME = "session";
 
-const transform = createJsonSchemaTransform({
+/**
+ * The schemas that the document has one time, as a component. Not in the
+ * global registry of Zod, because the MCP tools use it too.
+ */
+const schemaRegistry = z.registry<{ id: string }>();
+schemaRegistry.add(problemSchema, { id: "Problem" });
+
+const jsonSchemaOptions: Parameters<typeof createJsonSchemaTransform>[0] = {
+  schemaRegistry,
   zodToJsonConfig: {
     override: ({ jsonSchema }) => {
       // A client must ignore a field that it does not know, because `/v1`
@@ -17,7 +29,9 @@ const transform = createJsonSchemaTransform({
       if (jsonSchema.format === "date-time") delete jsonSchema.pattern;
     },
   },
-});
+};
+
+const transform = createJsonSchemaTransform(jsonSchemaOptions);
 
 /** The OpenAPI document of the public routes. Register it before the routes. */
 export const registerOpenApiDocument = async (server: FastifyInstance) => {
@@ -41,6 +55,7 @@ export const registerOpenApiDocument = async (server: FastifyInstance) => {
       document.url.startsWith(`${ApiSurface.Public}/`)
         ? transform(document)
         : { schema: { hide: true }, url: document.url },
+    transformObject: createJsonSchemaTransformObject(jsonSchemaOptions),
   });
 
   server.get(OPEN_API_PATH, { schema: { hide: true } }, async () =>

@@ -9,34 +9,23 @@ import {
   listPenaltyEntries,
   type ApplicationContext,
 } from "@sam-monorepo/application";
-import type { FastifyInstance } from "fastify";
-import { registerRoute } from "../registerRoute.js";
+import type { RegisterRoute } from "../registerRoute.js";
 
 export const registerPenaltyEntryRoutes = (
-  server: FastifyInstance,
+  registerRoute: RegisterRoute,
   context: ApplicationContext,
 ) => {
   registerRoute(
-    server,
-    context,
     listPenaltyEntriesRoute,
-    (routeContext, actor, { query: { direction, ...input } }) =>
-      listPenaltyEntries(routeContext, actor, input, { direction }),
+    (actor, { query: { direction, ...input } }) =>
+      listPenaltyEntries(context, actor, input, { direction }),
   );
 
-  registerRoute(
-    server,
-    context,
-    createPenaltyEntryRoute,
-    (routeContext, actor, { body }) =>
-      createPenaltyEntry(routeContext, actor, body),
+  registerRoute(createPenaltyEntryRoute, (actor, { body }) =>
+    createPenaltyEntry(context, actor, body),
   );
 
-  registerRoute(
-    server,
-    context,
-    deletePenaltyEntryRoute,
-    (routeContext, actor, { params }) =>
-      deletePenaltyEntry(routeContext, actor, params),
+  registerRoute(deletePenaltyEntryRoute, (actor, { params }) =>
+    deletePenaltyEntry(context, actor, params),
   );
 };

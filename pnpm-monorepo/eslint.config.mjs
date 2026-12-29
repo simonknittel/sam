@@ -43,6 +43,7 @@ const eslintConfig = defineConfig([
     name: "tests",
     files: [
       "**/*.test.ts",
+      "apps/api/test/**",
       "apps/playwright/**",
       "apps/relay/test/**",
       "packages/application/test/**",

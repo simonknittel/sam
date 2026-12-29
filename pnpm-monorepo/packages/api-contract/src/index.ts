@@ -1,6 +1,5 @@
 export {
   DATE_TIME_INPUT_DESCRIPTION,
-  dateCodec,
   dateTimeInputSchema,
   dateTimeOutputSchema,
 } from "./dateTime.js";
@@ -9,7 +8,6 @@ export {
   ForbiddenError,
   NotFoundError,
   ValidationError,
-  type ValidationErrorOptions,
 } from "./errors.js";
 export {
   DEFAULT_PAGE_LIMIT,
@@ -31,4 +29,3 @@ export {
   type PenaltyEntryCitizenOutput,
   type PenaltyEntryOutput,
 } from "./penaltyPoints/penaltyEntrySchemas.js";
-export { taskListRowSchema } from "./tasks/taskListRowSchema.js";

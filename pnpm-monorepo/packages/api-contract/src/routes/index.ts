@@ -1,10 +1,8 @@
 export {
   PROBLEM_CONTENT_TYPE,
-  PROBLEM_KINDS,
   ProblemCode,
   createProblem,
   problemSchema,
-  toErrorOfProblem,
   toProblem,
   type Problem,
 } from "../problem.js";

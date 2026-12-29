@@ -61,8 +61,6 @@ export {
 export {
   SESSION_USER_SELECT,
   resolveSessionIdentity,
-  type SessionIdentity,
-  type SessionUserRow,
 } from "./sessionIdentity.js";
 export {
   startAssumingUser,

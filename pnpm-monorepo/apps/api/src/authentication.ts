@@ -38,6 +38,12 @@ const readSessionCredentials = (
   };
 };
 
+/**
+ * A lookup that waits longer, for example on a dead connection to the
+ * database, must not block the later reads of the session
+ */
+const MAXIMUM_SHARED_LOOKUP_MILLISECONDS = 2_000;
+
 interface AuthenticationOptions {
   readonly context: ApplicationContext;
   readonly serviceCredential: string;
@@ -61,18 +67,29 @@ export const createRequestAuthentication = ({
    * One page of the app sends many reads at the same time. The reads that wait
    * for the same lookup share its result. A write always makes its own lookup.
    */
-  const lookupsOfReads = new Map<string, Promise<Actor | null>>();
+  const lookupsOfReads = new Map<
+    string,
+    { readonly actor: Promise<Actor | null>; readonly startedAt: number }
+  >();
 
   const findActorOfRead = (credentials: SessionCredentials) => {
     const key = JSON.stringify(credentials);
+    const startedAt = performance.now();
     const runningLookup = lookupsOfReads.get(key);
-    if (runningLookup) return runningLookup;
+    if (
+      runningLookup &&
+      startedAt - runningLookup.startedAt < MAXIMUM_SHARED_LOOKUP_MILLISECONDS
+    )
+      return runningLookup.actor;
 
-    const lookup = authenticateSession(context, credentials).finally(() =>
-      lookupsOfReads.delete(key),
-    );
+    const lookup = {
+      startedAt,
+      actor: authenticateSession(context, credentials).finally(() => {
+        if (lookupsOfReads.get(key) === lookup) lookupsOfReads.delete(key);
+      }),
+    };
     lookupsOfReads.set(key, lookup);
-    return lookup;
+    return lookup.actor;
   };
 
   return async (request: FastifyRequest): Promise<Actor> => {

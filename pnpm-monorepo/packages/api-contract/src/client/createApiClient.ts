@@ -1,5 +1,6 @@
 import { problemSchema, toErrorOfProblem } from "../problem.js";
 import type { ApiRequest, ApiResponse, ApiRoute } from "../routes/apiRoute.js";
+import { ApiRequestHeader, BEARER_PREFIX } from "../routes/requestHeaders.js";
 
 /**
  * The service did not answer correctly: no answer, a refused credential, a
@@ -19,11 +20,23 @@ export class ApiRequestError extends Error {
   }
 }
 
-export interface ApiClientOptions {
+export interface ApiCredentials {
+  /** The secret that identifies the calling host */
+  readonly serviceCredential: string;
+  /** Null for a request without a session, which the service refuses */
+  readonly sessionToken: string | null;
+  /** The service applies it only to an admin */
+  readonly adminMode: boolean;
+  /**
+   * The user that the admin assumes. The service applies it only to an admin.
+   */
+  readonly assumedUserId: string | null;
+}
+
+interface ApiClientOptions {
   readonly baseUrl: string | URL;
   readonly requestTimeoutMilliseconds: number;
-  /** The credentials of the request (see `ApiRequestHeader`) */
-  readonly getHeaders: () => Promise<Readonly<Record<string, string>>>;
+  readonly getCredentials: () => Promise<ApiCredentials>;
 }
 
 export interface ApiClient {
@@ -41,6 +54,22 @@ export interface ApiClient {
 type RequestParts = Partial<
   Record<"params" | "query" | "body", Readonly<Record<string, unknown>>>
 >;
+
+const toHeaders = ({
+  serviceCredential,
+  sessionToken,
+  adminMode,
+  assumedUserId,
+}: ApiCredentials): Record<string, string> => ({
+  [ApiRequestHeader.ServiceCredential]: serviceCredential,
+  ...(sessionToken !== null && {
+    [ApiRequestHeader.Authorization]: `${BEARER_PREFIX}${sessionToken}`,
+  }),
+  ...(adminMode && { [ApiRequestHeader.AdminMode]: "true" }),
+  ...(assumedUserId !== null && {
+    [ApiRequestHeader.AssumedUserId]: assumedUserId,
+  }),
+});
 
 const PATH_PARAMETER = /:([a-z_]+)/g;
 
@@ -90,12 +119,12 @@ const toRequestError = async (route: ApiRoute, response: Response) => {
 export const createApiClient = ({
   baseUrl,
   requestTimeoutMilliseconds,
-  getHeaders,
+  getCredentials,
 }: ApiClientOptions): ApiClient => ({
   request: async (route, request) => {
     const parts: RequestParts = request;
 
-    const headers: Record<string, string> = { ...(await getHeaders()) };
+    const headers: Record<string, string> = toHeaders(await getCredentials());
     if (parts.body) headers["content-type"] = "application/json";
 
     let response: Response;

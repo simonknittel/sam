@@ -5,6 +5,7 @@ import {
   PenaltyEntryStatus,
   ValidationError,
 } from "@sam-monorepo/api-contract";
+import * as contract from "@sam-monorepo/api-contract/routes";
 import {
   createPenaltyEntryRoute,
   deletePenaltyEntryRoute,
@@ -21,6 +22,9 @@ import {
   truncateAllTables,
   type TestApi,
 } from "../../test/apiHarness.js";
+
+const isApiRoute = (value: unknown): value is contract.ApiRoute =>
+  typeof value === "object" && value !== null && "operationId" in value;
 
 const FIRST_PAGE = {
   status: PenaltyEntryStatus.Active,
@@ -180,4 +184,16 @@ test("answers an unknown route with a problem", async () => {
   await expect(unknownRoute.json()).resolves.toMatchObject({
     code: "route_not_found",
   });
+});
+
+test("has each route of the contract", () => {
+  const missingRoutes = Object.values<unknown>(contract)
+    .filter(isApiRoute)
+    .filter(
+      ({ method, surface, path }) =>
+        !api.server.hasRoute({ method, url: `${surface}${path}` }),
+    )
+    .map(({ operationId }) => operationId);
+
+  expect(missingRoutes).toEqual([]);
 });

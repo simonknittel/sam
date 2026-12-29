@@ -1,17 +1,16 @@
-import { createApiClient } from "@sam-monorepo/api-contract/client";
 import {
-  ApiRequestHeader,
-  BEARER_PREFIX,
-} from "@sam-monorepo/api-contract/routes";
+  createApiClient,
+  type ApiCredentials,
+} from "@sam-monorepo/api-contract/client";
 import { prisma } from "@sam-monorepo/database";
 import type { Prisma } from "@sam-monorepo/database/client";
-import type { FastifyInstance } from "fastify";
 import {
   createTestApplicationContext,
   TEST_NOW,
 } from "../../../packages/application/test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../../packages/application/test/citizensWithPermissions.js";
 import { createServer } from "../src/createServer.js";
+import { createPendingWork } from "../src/pendingWork.js";
 
 export { TEST_NOW } from "../../../packages/application/test/applicationContext.js";
 export { truncateAllTables } from "../../../packages/application/test/database.js";
@@ -20,45 +19,43 @@ const SERVICE_CREDENTIAL = "test-service-credential";
 
 const ONE_HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
-interface ClientOptions {
-  readonly sessionToken?: string;
-  readonly adminMode?: boolean;
-  readonly assumedUserId?: string;
-  readonly serviceCredential?: string;
-}
+type StartOptions = Parameters<typeof createTestApplicationContext>[0] & {
+  readonly isHealthy?: boolean;
+};
 
 /** The service on a free port, and the client of the app for a session */
-export const startApi = async () => {
-  const testContext = createTestApplicationContext();
-  const server: FastifyInstance = await createServer({
+export const startApi = async ({
+  isHealthy = true,
+  ...contextOptions
+}: StartOptions = {}) => {
+  const testContext = createTestApplicationContext(contextOptions);
+  const pendingWork = createPendingWork(testContext.context.log);
+  const server = await createServer({
     context: testContext.context,
     serviceCredential: SERVICE_CREDENTIAL,
-    isHealthy: async () => true,
+    isHealthy: async () => isHealthy,
+    pendingWork,
   });
   const baseUrl = await server.listen({ port: 0, host: "127.0.0.1" });
 
   return {
     ...testContext,
     server,
+    pendingWork,
     baseUrl,
-    createClient: ({
-      sessionToken,
-      adminMode = false,
-      assumedUserId,
-      serviceCredential = SERVICE_CREDENTIAL,
-    }: ClientOptions) =>
+    createClient: (
+      credentials: Partial<ApiCredentials>,
+      requestTimeoutMilliseconds = 5_000,
+    ) =>
       createApiClient({
         baseUrl,
-        requestTimeoutMilliseconds: 5_000,
-        getHeaders: async () => ({
-          [ApiRequestHeader.ServiceCredential]: serviceCredential,
-          ...(sessionToken !== undefined && {
-            [ApiRequestHeader.Authorization]: `${BEARER_PREFIX}${sessionToken}`,
-          }),
-          ...(adminMode && { [ApiRequestHeader.AdminMode]: "true" }),
-          ...(assumedUserId !== undefined && {
-            [ApiRequestHeader.AssumedUserId]: assumedUserId,
-          }),
+        requestTimeoutMilliseconds,
+        getCredentials: async () => ({
+          serviceCredential: SERVICE_CREDENTIAL,
+          sessionToken: null,
+          adminMode: false,
+          assumedUserId: null,
+          ...credentials,
         }),
       }),
   };

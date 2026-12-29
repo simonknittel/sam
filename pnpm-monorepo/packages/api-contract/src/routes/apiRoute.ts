@@ -20,15 +20,10 @@ export enum ApiSurface {
   FirstParty = "/internal",
 }
 
-/** Undefined: the route has no such part */
-export type RoutePart = z.ZodObject | undefined;
+/** The values of a query string */
+type QueryText = Readonly<Record<string, string | undefined>>;
 
-export interface ApiRoute<
-  Params extends RoutePart = RoutePart,
-  Query extends RoutePart = RoutePart,
-  Body extends RoutePart = RoutePart,
-  Response extends z.ZodType = z.ZodType,
-> {
+export interface ApiRoute {
   /** Lowercase snake_case, unique in all routes */
   readonly operationId: string;
   readonly surface: ApiSurface;
@@ -41,57 +36,44 @@ export interface ApiRoute<
   /** Groups the routes in the OpenAPI document */
   readonly tag: string;
   readonly summary: string;
-  readonly successStatus: 200 | 201;
-  readonly params: Params;
-  /** The values are text, thus a number needs `z.coerce` */
-  readonly query: Query;
-  readonly body: Body;
+  /** The default is 200 */
+  readonly successStatus?: 200 | 201;
+  readonly params?: z.ZodObject;
+  /**
+   * Reads text: use `z.coerce.number<string>()` for a number, and
+   * `z.stringbool()` for a boolean (`z.coerce.boolean()` reads "false" as
+   * true)
+   */
+  readonly query?: z.ZodObject & z.ZodType<unknown, QueryText>;
+  readonly body?: z.ZodObject;
   /**
    * Not a strict object: during a release, the client of the older version
    * gets the response of the newer version and must ignore a new field.
    */
-  readonly response: Response;
+  readonly response: z.ZodType;
 }
 
-interface ApiRouteDefinition<
-  Params extends RoutePart,
-  Query extends RoutePart,
-  Body extends RoutePart,
-  Response extends z.ZodType,
-> extends Omit<
-  ApiRoute<Params, Query, Body, Response>,
-  "params" | "query" | "body" | "successStatus"
-> {
-  readonly successStatus?: 200 | 201;
-  readonly params?: Params;
-  readonly query?: Query;
-  readonly body?: Body;
-}
+/** The value after its transfer as JSON */
+type Json<Value> = Value extends Date
+  ? string
+  : Value extends object
+    ? { [Key in keyof Value]: Json<Value[Key]> }
+    : Value;
 
-export const defineRoute = <
-  Response extends z.ZodType,
-  Params extends RoutePart = undefined,
-  Query extends RoutePart = undefined,
-  Body extends RoutePart = undefined,
->({
-  successStatus = 200,
-  params,
-  query,
-  body,
-  ...definition
-}: ApiRouteDefinition<Params, Query, Body, Response>): ApiRoute<
-  Params,
-  Query,
-  Body,
-  Response
-> => ({
-  ...definition,
-  successStatus,
-  // Without the part, its type is the default `undefined`
-  params: params as Params,
-  query: query as Query,
-  body: body as Body,
-});
+/**
+ * The app parses the input of a form with the schema and sends the output,
+ * and the service parses it again. Thus the output must also be a valid
+ * input: a transform of "" to null is not permitted.
+ */
+type SendableBody<Route extends ApiRoute> = Route["body"] extends z.ZodObject
+  ? Json<z.output<Route["body"]>> extends z.input<Route["body"]>
+    ? unknown
+    : { readonly body: "The output of the schema is not a valid input" }
+  : unknown;
+
+export const defineRoute = <const Route extends ApiRoute>(
+  route: Route & SendableBody<Route>,
+): Route => route;
 
 type RoutePartName = "params" | "query" | "body";
 

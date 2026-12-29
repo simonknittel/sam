@@ -13,8 +13,8 @@ import {
   createPrismaAuditWriter,
   isDatabaseAvailable,
 } from "@sam-monorepo/infrastructure";
-import type { BackgroundWork } from "./backgroundWork.js";
 import type { ApiEnvironment } from "./env.js";
+import type { PendingWork } from "./pendingWork.js";
 
 /** The source of the events for the Lambda functions */
 const EVENT_SOURCE = "Api";
@@ -22,7 +22,7 @@ const EVENT_SOURCE = "Api";
 interface ApiApplicationContextOptions {
   readonly environment: ApiEnvironment;
   readonly log: Logger;
-  readonly backgroundWork: BackgroundWork;
+  readonly pendingWork: PendingWork;
 }
 
 export interface ApiApplicationContext {
@@ -40,7 +40,7 @@ export interface ApiApplicationContext {
 export const createApiApplicationContext = ({
   environment,
   log,
-  backgroundWork,
+  pendingWork,
 }: ApiApplicationContextOptions): ApiApplicationContext => {
   const {
     AWS_ACCESS_KEY_ID: accessKeyId,
@@ -63,13 +63,13 @@ export const createApiApplicationContext = ({
       audit: createPrismaAuditWriter({
         prisma,
         log,
-        defer: backgroundWork.start,
+        defer: pendingWork.start,
       }),
       notifications: createEventBridgeNotificationTrigger({
         emitEvents,
         source: EVENT_SOURCE,
         log,
-        defer: backgroundWork.start,
+        defer: pendingWork.start,
       }),
       email: createEventBridgeEmailRequester({
         emitEvents,

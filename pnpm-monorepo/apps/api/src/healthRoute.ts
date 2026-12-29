@@ -7,15 +7,11 @@ export const registerHealthRoute = (
   server: FastifyInstance,
   isHealthy: () => Promise<boolean>,
 ) => {
-  server.get(
-    HEALTH_PATH,
-    { schema: { hide: true } },
-    async (_request, reply) => {
-      const healthy = await isHealthy();
+  server.get(HEALTH_PATH, async (_request, reply) => {
+    const healthy = await isHealthy();
 
-      return reply
-        .code(healthy ? 200 : 503)
-        .send({ status: healthy ? "ok" : "unavailable" });
-    },
-  );
+    return reply
+      .code(healthy ? 200 : 503)
+      .send({ status: healthy ? "ok" : "unavailable" });
+  });
 };

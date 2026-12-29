@@ -3,19 +3,13 @@ import {
   findOwnOpenTaskRows,
   type ApplicationContext,
 } from "@sam-monorepo/application";
-import type { FastifyInstance } from "fastify";
-import { registerRoute } from "../registerRoute.js";
+import type { RegisterRoute } from "../registerRoute.js";
 
 export const registerTaskRoutes = (
-  server: FastifyInstance,
+  registerRoute: RegisterRoute,
   context: ApplicationContext,
 ) => {
-  registerRoute(
-    server,
-    context,
-    listOwnOpenTasksRoute,
-    async (routeContext, actor) => ({
-      tasks: await findOwnOpenTaskRows(routeContext, actor),
-    }),
-  );
+  registerRoute(listOwnOpenTasksRoute, async (actor) => ({
+    tasks: await findOwnOpenTaskRows(context, actor),
+  }));
 };

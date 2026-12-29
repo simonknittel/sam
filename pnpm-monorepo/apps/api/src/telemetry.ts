@@ -6,16 +6,10 @@ import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import type { Logger } from "@sam-monorepo/application";
 import { createDiagLogger } from "@sam-monorepo/infrastructure";
-import type { FastifyPluginCallback } from "fastify";
 import type { ApiEnvironment } from "./env.js";
 import { HEALTH_PATH } from "./healthRoute.js";
 
 export interface Telemetry {
-  /**
-   * Makes a span for each request, as a child of the span of the caller. Null
-   * without an endpoint for the traces.
-   */
-  readonly requestPlugin: FastifyPluginCallback | null;
   /** Sends the waiting spans, and then stops the SDK */
   readonly shutdown: () => Promise<void>;
 }
@@ -35,19 +29,10 @@ export const startTelemetry = ({
   readonly log: Logger;
 }): Telemetry => {
   if (!environment.OTEL_EXPORTER_OTLP_ENDPOINT)
-    return { requestPlugin: null, shutdown: async () => undefined };
+    return { shutdown: async () => undefined };
 
   diag.setLogger(createDiagLogger(log), DiagLogLevel.WARN);
 
-  const fastifyInstrumentation = new FastifyOtelInstrumentation({
-    ignorePaths: HEALTH_PATH,
-    // The use cases make their own spans (`withSpan`)
-    instrumentHooks: false,
-    instrumentHandler: false,
-    requestHook: (span, request) => {
-      span.updateName(`${request.method} ${request.routeOptions.url ?? ""}`);
-    },
-  });
   const sdk = new NodeSDK({
     serviceName: environment.OTEL_SERVICE_NAME,
     spanProcessors: [
@@ -57,7 +42,21 @@ export const startTelemetry = ({
     metricReaders: [],
     logRecordProcessors: [],
     instrumentations: [
-      fastifyInstrumentation,
+      // A span for each request, as a child of the span of the caller
+      new FastifyOtelInstrumentation({
+        registerOnInitialization: true,
+        ignorePaths: HEALTH_PATH,
+        // The message of a database error can have the values of a query
+        recordExceptions: false,
+        // The use cases make their own spans (`withSpan`)
+        instrumentHooks: false,
+        instrumentHandler: false,
+        requestHook: (span, request) => {
+          span.updateName(
+            `${request.method} ${request.routeOptions.url ?? ""}`,
+          );
+        },
+      }),
       // The same as in the app
       new PrismaInstrumentation({
         ignoreSpanTypes: ["prisma:client:serialize"],
@@ -66,8 +65,5 @@ export const startTelemetry = ({
   });
   sdk.start();
 
-  return {
-    requestPlugin: fastifyInstrumentation.plugin(),
-    shutdown: () => sdk.shutdown(),
-  };
+  return { shutdown: () => sdk.shutdown() };
 };

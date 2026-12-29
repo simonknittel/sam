@@ -1,3 +1,4 @@
+import { SpanStatusCode, trace } from "@opentelemetry/api";
 import {
   createProblem,
   PROBLEM_CONTENT_TYPE,
@@ -6,7 +7,7 @@ import {
   type Problem,
 } from "@sam-monorepo/api-contract/routes";
 import type { Logger } from "@sam-monorepo/application";
-import type { FastifyError, FastifyInstance } from "fastify";
+import type { FastifyError, FastifyInstance, FastifyReply } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { STATUS_CODES } from "node:http";
 import { UnauthenticatedError } from "./authentication.js";
@@ -45,9 +46,16 @@ const toProblemOfRequest = (error: unknown): Problem | null => {
   return null;
 };
 
+const sendProblem = (reply: FastifyReply, problem: Problem) =>
+  reply.code(problem.status).type(PROBLEM_CONTENT_TYPE).send(problem);
+
 /** Each error of the service is a problem (RFC 9457) without internal details */
 export const registerErrorHandling = (server: FastifyInstance, log: Logger) => {
   server.setErrorHandler(async (error, request, reply) => {
+    // Replaces the status of the instrumentation, which has the message of the
+    // error: the message of a database error can have the values of a query
+    trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
+
     let problem = toProblem(error) ?? toProblemOfRequest(error);
     if (!problem) {
       log.error("A request failed", {
@@ -62,22 +70,13 @@ export const registerErrorHandling = (server: FastifyInstance, log: Logger) => {
       );
     }
 
-    return reply
-      .code(problem.status)
-      .type(PROBLEM_CONTENT_TYPE)
-      .serializer(JSON.stringify)
-      .send(problem);
+    return sendProblem(reply, problem);
   });
 
-  server.setNotFoundHandler(async (_request, reply) => {
-    const problem = createProblem(
-      ProblemCode.RouteNotFound,
-      "The route does not exist",
-    );
-
-    return reply
-      .code(problem.status)
-      .type(PROBLEM_CONTENT_TYPE)
-      .send(JSON.stringify(problem));
-  });
+  server.setNotFoundHandler(async (_request, reply) =>
+    sendProblem(
+      reply,
+      createProblem(ProblemCode.RouteNotFound, "The route does not exist"),
+    ),
+  );
 };

@@ -117,20 +117,23 @@ test("only an admin can assume a user, and then has only the permissions of the 
     permissionStrings: ["task;read"],
     user: ADMIN,
   });
+  const secondAdmin = await createSession("second-admin", { user: ADMIN });
   const member = await createSession("member");
   const reader = await createSession("reader", {
     permissionStrings: ["task;read"],
   });
 
-  await expect(
-    listOwnOpenTasks(
-      api.createClient({
-        sessionToken: admin.sessionToken,
-        adminMode: true,
-        assumedUserId: member.userId,
-      }),
-    ),
-  ).rejects.toBeInstanceOf(ForbiddenError);
+  // Admin mode has no effect during an assume, also for an assumed admin
+  for (const assumedUserId of [member.userId, secondAdmin.userId])
+    await expect(
+      listOwnOpenTasks(
+        api.createClient({
+          sessionToken: admin.sessionToken,
+          adminMode: true,
+          assumedUserId,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
 
   await expect(
     listOwnOpenTasks(

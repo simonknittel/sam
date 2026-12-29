@@ -6,7 +6,6 @@ export {
   ForbiddenError,
   NotFoundError,
   ValidationError,
-  type ValidationErrorOptions,
 } from "@sam-monorepo/api-contract";
 
 /** P2025 also comes when a record that the write connects is gone */

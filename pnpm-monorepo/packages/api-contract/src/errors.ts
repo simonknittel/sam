@@ -33,7 +33,7 @@ export class ConflictError extends Error {
   }
 }
 
-export interface ValidationErrorOptions extends ErrorOptions {
+interface ValidationErrorOptions extends ErrorOptions {
   readonly details?: readonly string[];
 }
 

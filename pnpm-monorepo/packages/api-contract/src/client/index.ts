@@ -2,5 +2,5 @@ export {
   ApiRequestError,
   createApiClient,
   type ApiClient,
-  type ApiClientOptions,
+  type ApiCredentials,
 } from "./createApiClient.js";
