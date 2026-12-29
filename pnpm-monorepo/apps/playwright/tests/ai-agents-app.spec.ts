@@ -160,7 +160,7 @@ test.describe("the app KI-Agenten", () => {
     // The switch of the group also turns off its tools
     await toggleLabel(
       toolsDialog,
-      toolsDialog.getByRole("checkbox", { name: "Alle Tools: Benutzer" }),
+      page.getByRole("checkbox", { name: "Alle Tools: Benutzer" }),
     ).click();
     await expect(toolSwitch).toBeDisabled();
     await expect.poll(() => laptop.listToolNames()).not.toContain("get_user");
