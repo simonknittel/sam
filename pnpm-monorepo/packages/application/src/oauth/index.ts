@@ -4,11 +4,18 @@ export {
   type VerifiedAccessToken,
 } from "./accessToken.js";
 export {
+  ACCESS_TOKEN_LIFETIME_IN_SECONDS,
+  AUTHORIZATION_CODE_LIFETIME_IN_MILLISECONDS,
+  REFRESH_TOKEN_LIFETIME_IN_MILLISECONDS,
+} from "./constants.js";
+export { createGrant, type CreateGrantInput } from "./createGrant.js";
+export {
   createGrantWithAuthorizationCode,
   type CreateGrantWithAuthorizationCodeInput,
   type CreateGrantWithAuthorizationCodeOutput,
 } from "./createGrantWithAuthorizationCode.js";
 export {
+  DESKTOP_COMPANION_CLIENT_NAME,
   getDesktopCompanionClientId,
   getDesktopCompanionClientMetadataDocument,
 } from "./desktopCompanionClient.js";
@@ -18,10 +25,30 @@ export {
   OAuthTokenErrorCode,
   SigningKeyUnavailableError,
 } from "./errors.js";
+export { findActiveGrant } from "./findActiveGrant.js";
+export {
+  loadClientMetadataDocument,
+  type LoadedClientMetadataDocument,
+} from "./loadClientMetadataDocument.js";
 export {
   getAuthorizationServerMetadata,
   getProtectedResourceMetadata,
 } from "./metadata.js";
+export {
+  OAuthAccessRefusal,
+  loadOAuthAccess,
+  type OAuthAccess,
+} from "./oauthAccess.js";
+export {
+  consumeProviderRecord,
+  deleteProviderRecord,
+  findProviderRecord,
+  findProviderRecordByUid,
+  saveProviderRecord,
+  type ProviderRecord,
+  type ProviderRecordKey,
+  type SaveProviderRecordInput,
+} from "./providerRecords.js";
 export {
   purgeExpiredOAuthRecords,
   type PurgeExpiredOAuthRecordsOutput,
@@ -44,8 +71,11 @@ export {
   OAuthResource,
   canUseOAuthResource,
   getOAuthResourceOfClient,
+  getOAuthResourceScope,
+  getOAuthResourceUrl,
   toOAuthResourceActor,
 } from "./resources.js";
+export { revokeGrant } from "./revokeGrant.js";
 export { revokeToken, revokeTokenInputSchema } from "./revokeToken.js";
 export type { TokenResponse } from "./tokenResponse.js";
 export {
