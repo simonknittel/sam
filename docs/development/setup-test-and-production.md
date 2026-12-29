@@ -166,7 +166,9 @@ works only on the machine.
 1. Run the image `ghcr.io/simonknittel/sam-relay` (see
    [Releases](./releasing.md#relay-service)) as **one** container: the
    relay service keeps its connections and batches in memory. Pin the tag
-   of a commit SHA, not `latest`. The container listens on port 5220.
+   of a commit SHA, not `latest`. The container listens on port 5220. Set a
+   memory limit for the container (production: 768 MB): the heap of Node.js
+   gets 60 percent of it.
 2. Give the container a public host name with TLS, for example
    `sam-relay.example.com`. The proxy in front of the container must pass
    the WebSocket upgrade of the path `/`, must keep an open WebSocket

@@ -41,4 +41,8 @@ WORKDIR /app
 COPY --from=build /deploy ./
 
 EXPOSE 5220
-CMD ["node", "dist/index.js"]
+# The limit of the heap follows the memory limit of the container. The other 40
+# percent are for the memory outside of the heap: approximately 150 MB of the
+# process, and the messages of the sockets before the welcome (a maximum of 100 MB,
+# see DEFAULT_MAXIMUM_UNAUTHENTICATED_SOCKETS in src/relayServer.ts).
+CMD ["node", "--max-old-space-size-percentage=60", "dist/index.js"]
