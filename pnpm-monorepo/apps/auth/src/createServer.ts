@@ -22,7 +22,7 @@ import type { DiscordLogin } from "./discordLogin.js";
 import { registerFontRoute } from "./fontRoute.js";
 import { HEALTH_PATH, registerHealthRoute } from "./healthRoute.js";
 import { registerInteractionRoutes } from "./interactionRoutes.js";
-import { AUTHORIZATION_PATH } from "./paths.js";
+import { AUTHORIZATION_PATH, KEY_SET_PATH } from "./paths.js";
 
 const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
 
@@ -41,10 +41,9 @@ const PROVIDER_ROUTES: readonly {
   readonly method: HTTPMethods[];
   readonly url: string;
 }[] = [
-  { method: ["GET"], url: `${AUTHORIZATION_PATH}/:uid` },
   { method: ["POST", "OPTIONS"], url: "/token" },
   { method: ["POST", "OPTIONS"], url: "/revoke" },
-  { method: ["GET", "OPTIONS"], url: "/.well-known/jwks.json" },
+  { method: ["GET", "OPTIONS"], url: KEY_SET_PATH },
   {
     method: ["GET", "OPTIONS"],
     url: "/.well-known/oauth-authorization-server",
@@ -86,7 +85,8 @@ export const createServer = async ({
   server.addHook("onRequest", async (request, reply) => {
     // Else the stop waits for the end of the keep-alive time of the connection
     if (isStopping) reply.raw.setHeader("connection", "close");
-    if (request.url === HEALTH_PATH) return;
+    // The API service reads the keys in the private network
+    if ([HEALTH_PATH, KEY_SET_PATH].includes(request.url)) return;
 
     // The library makes its addresses from these headers
     if (request.headers.host !== issuer.host)
@@ -123,6 +123,22 @@ export const createServer = async ({
     };
     for (const route of PROVIDER_ROUTES)
       routes.route({ ...route, handler: forward });
+
+    /**
+     * Continues an authorization request after the login or the consent.
+     *
+     * The library would accept a new request on this path, or redirect an error
+     * to an address of the query. Thus the path must have an identifier, and
+     * the query is removed.
+     */
+    routes.get<{ Params: { uid: string } }>(
+      `${AUTHORIZATION_PATH}/:uid(^[\\w-]+$)`,
+      (request, reply) => {
+        request.raw.url = `${AUTHORIZATION_PATH}/${request.params.uid}`;
+
+        return forward(request, reply);
+      },
+    );
 
     /**
      * Each authorization request starts without the session of an earlier one:

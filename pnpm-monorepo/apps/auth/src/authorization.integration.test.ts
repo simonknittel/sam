@@ -132,6 +132,10 @@ test("a client that also supports other methods and grant types can connect", as
   );
 
   expect(tokens.status).toBe(200);
+  expect(await prisma.oAuthGrant.findFirstOrThrow()).toMatchObject({
+    clientName: "ChatGPT",
+    customName: null,
+  });
 });
 
 test("the desktop companion gets tokens for its own resource, and signs out", async () => {

@@ -1,5 +1,8 @@
 export const AUTHORIZATION_PATH = "/authorize";
 
+/** The public signing keys */
+export const KEY_SET_PATH = "/.well-known/jwks.json";
+
 const INTERACTION_PATH = "/interaction";
 
 export const getInteractionPath = (uid: string) => `${INTERACTION_PATH}/${uid}`;

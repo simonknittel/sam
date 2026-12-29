@@ -11,6 +11,7 @@ import {
   isDatabaseAvailable,
 } from "@sam-monorepo/infrastructure";
 import type { AuthEnvironment } from "./env.js";
+import { keepLastDocuments } from "./keepLastDocuments.js";
 
 interface AuthApplicationContextOptions {
   readonly environment: AuthEnvironment;
@@ -66,7 +67,7 @@ export const createAuthApplicationContext = ({
     }),
     // The library signs the access tokens
     signingKey: async () => null,
-    clientMetadata: createClientMetadataFetcher(),
+    clientMetadata: keepLastDocuments(createClientMetadataFetcher(), log),
     isRemoteControlProgramTurnedOff,
     relay: null,
     connectionTokenVerificationKey: null,

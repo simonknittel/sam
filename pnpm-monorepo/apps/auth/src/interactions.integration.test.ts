@@ -65,6 +65,16 @@ test.each([
       ).discordAccount,
   },
   {
+    name: "a user without two-factor authentication",
+    text: "Zwei-Faktor-Authentifizierung",
+    create: async () => ({
+      ...(
+        await createMember("Unprotected", [...MCP_PERMISSIONS, "role;manage"])
+      ).discordAccount,
+      mfaEnabled: false,
+    }),
+  },
+  {
     name: "a user without the clearance",
     text: "noch nicht für SAM freigeschaltet",
     create: async () => (await createMember("New", ["mcp;use"])).discordAccount,
@@ -117,6 +127,22 @@ test("each connection needs a new login, also for a different person in the same
     const { url } = await auth.approve(browser, consent.url);
     expect(new URL(url).searchParams.has("code")).toBe(true);
   }
+});
+
+test("the path that continues a request starts no new one, and never redirects to an address of its query", async () => {
+  const { discordAccount } = await createMember("Owner");
+  const browser = auth.createBrowser();
+  await auth.signIn(browser, createAuthorization().url, discordAccount);
+  const { search } = new URL(createAuthorization().url);
+
+  // The browser still has the session of the login
+  expect((await browser.open(`/authorize/${search}`)).status).toBe(404);
+  expect(
+    await auth.createBrowser().open(`/authorize/unknown${search}`),
+  ).toMatchObject({
+    status: 400,
+    url: `${auth.issuer}/authorize/unknown${search}`,
+  });
 });
 
 test("a different browser cannot open or answer the consent", async () => {
@@ -229,11 +255,15 @@ test("the service has no other pages of the library, and answers only for its ow
   for (const path of ["/session/end", "/me", "/request", "/reg"])
     expect((await fetch(new URL(path, auth.issuer))).status).toBe(404);
 
-  const { status } = await fetch(
-    new URL(
-      "/.well-known/oauth-authorization-server",
-      auth.issuer,
-    ).href.replace("127.0.0.1", "localhost"),
-  );
-  expect(status).toBe(421);
+  const getStatusAtOtherHost = async (path: string) =>
+    (
+      await fetch(
+        new URL(path, auth.issuer).href.replace("127.0.0.1", "localhost"),
+      )
+    ).status;
+  expect(
+    await getStatusAtOtherHost("/.well-known/oauth-authorization-server"),
+  ).toBe(421);
+  // The API service reads the keys at the internal address
+  expect(await getStatusAtOtherHost("/.well-known/jwks.json")).toBe(200);
 });

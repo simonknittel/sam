@@ -304,9 +304,10 @@ export const registerInteractionRoutes = (
           clientId,
           clientName,
           redirectUri,
-          customName: grantCustomNameSchema.parse(
-            form.get(ConsentField.CustomName) ?? "",
-          ),
+          customName:
+            grantCustomNameSchema.parse(
+              form.get(ConsentField.CustomName) ?? "",
+            ) || null,
           disabledToolNames: getDisabledToolNames(toolGroups ?? [], form),
           userAgent: request.headers["user-agent"] ?? null,
         });

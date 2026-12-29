@@ -30,7 +30,11 @@ import {
   UNEXPECTED_ERROR_MESSAGE,
 } from "./pages/messages.js";
 import { createPageHeaders } from "./pages/page.js";
-import { AUTHORIZATION_PATH, getInteractionPath } from "./paths.js";
+import {
+  AUTHORIZATION_PATH,
+  getInteractionPath,
+  KEY_SET_PATH,
+} from "./paths.js";
 import { createProviderStorage } from "./providerStorage.js";
 
 export interface ProviderOptions {
@@ -129,7 +133,7 @@ export const createProvider = ({
       authorization: AUTHORIZATION_PATH,
       token: "/token",
       revocation: "/revoke",
-      jwks: "/.well-known/jwks.json",
+      jwks: KEY_SET_PATH,
     },
     ttl: {
       AccessToken: ACCESS_TOKEN_LIFETIME_IN_SECONDS,
