@@ -10,6 +10,7 @@ import {
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import type { DiscordUserClient } from "@sam-monorepo/infrastructure";
+import { listGrantToolGroups, type ToolCatalogGroup } from "@sam-monorepo/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { errors, type Provider } from "oidc-provider";
 import * as z from "zod";
@@ -19,7 +20,13 @@ import {
   type CookieOptions,
 } from "./cookies.js";
 import { discordLoginSchema, type DiscordLogin } from "./discordLogin.js";
-import { ConsentDecision, renderConsentPage } from "./pages/consentPage.js";
+import {
+  ConsentDecision,
+  ConsentField,
+  DESKTOP_COMPANION_CONSENT,
+  renderConsentPage,
+  renderMcpConsent,
+} from "./pages/consentPage.js";
 import { renderMessagePage, type Message } from "./pages/messagePage.js";
 import {
   createAccessRefusalMessage,
@@ -33,7 +40,8 @@ import {
 import { createPageHeaders } from "./pages/page.js";
 import { DISCORD_CALLBACK_PATH, getInteractionPath } from "./paths.js";
 
-const MAXIMUM_FORM_LENGTH = 4 * 1024;
+/** One field for each tool */
+const MAXIMUM_FORM_LENGTH = 32 * 1024;
 
 export interface InteractionRouteOptions {
   readonly context: ApplicationContext;
@@ -44,15 +52,12 @@ export interface InteractionRouteOptions {
   readonly cookieOptions: CookieOptions;
 }
 
+type InteractionRequest = FastifyRequest<{ Params: { uid: string } }>;
+
 /** The library made both values from a valid request */
 const interactionParametersSchema = z.object({
   client_id: z.string(),
   redirect_uri: z.string(),
-});
-
-const consentFormSchema = z.object({
-  decision: z.enum(ConsentDecision),
-  custom_name: grantCustomNameSchema.optional(),
 });
 
 const sendPage = (
@@ -65,6 +70,23 @@ const sendPage = (
 
 const sendMessage = (reply: FastifyReply, status: number, message: Message) =>
   sendPage(reply, status, renderMessagePage(message));
+
+/** Without the box of its group, a tool is off too */
+const getDisabledToolNames = (
+  toolGroups: readonly ToolCatalogGroup[],
+  form: URLSearchParams,
+) => {
+  const enabledGroups = new Set(form.getAll(ConsentField.EnabledGroups));
+  const enabledTools = new Set(form.getAll(ConsentField.EnabledTools));
+
+  return toolGroups.flatMap(({ group, tools }) =>
+    tools
+      .filter(
+        ({ name }) => !enabledGroups.has(group) || !enabledTools.has(name),
+      )
+      .map(({ name }) => name),
+  );
+};
 
 /**
  * The pages between the authorization request of a client and its answer: the
@@ -87,7 +109,7 @@ export const registerInteractionRoutes = (
 
   /** @throws errors.SessionNotFound when the interaction is not of the browser */
   const loadInteraction = async (
-    { raw }: FastifyRequest,
+    { raw }: Pick<FastifyRequest, "raw">,
     reply: FastifyReply,
     uid: string,
   ) => {
@@ -108,7 +130,7 @@ export const registerInteractionRoutes = (
 
   /** Continues the authorization request with the result */
   const finishInteraction = async (
-    { raw }: FastifyRequest,
+    { raw }: Pick<FastifyRequest, "raw">,
     reply: FastifyReply,
     result: Parameters<Provider["interactionResult"]>[2],
     mergeWithLastSubmission: boolean,
@@ -120,11 +142,13 @@ export const registerInteractionRoutes = (
       303,
     );
 
-  const getCookies = ({ raw }: FastifyRequest, reply: FastifyReply) =>
-    provider.createContext(raw, reply.raw).cookies;
+  const getCookies = (
+    { raw }: Pick<FastifyRequest, "raw">,
+    reply: FastifyReply,
+  ) => provider.createContext(raw, reply.raw).cookies;
 
   const startDiscordLogin = async (
-    request: FastifyRequest,
+    request: Pick<FastifyRequest, "raw">,
     reply: FastifyReply,
     interactionUid: string,
   ) => {
@@ -157,6 +181,9 @@ export const registerInteractionRoutes = (
   ) => {
     if (error instanceof errors.SessionNotFound)
       return sendMessage(reply, 400, EXPIRED_MESSAGE);
+    // A form that is not from the page
+    if (error instanceof z.ZodError)
+      return sendMessage(reply, 400, UNEXPECTED_ERROR_MESSAGE);
 
     context.log.error("An interaction failed", {
       route: request.routeOptions.url,
@@ -171,70 +198,96 @@ export const registerInteractionRoutes = (
       "application/x-www-form-urlencoded",
       { parseAs: "string", bodyLimit: MAXIMUM_FORM_LENGTH },
       (_request, body, done) => {
-        done(null, Object.fromEntries(new URLSearchParams(String(body))));
+        done(null, new URLSearchParams(String(body)));
       },
     );
 
-    routes.get<{ Params: { uid: string } }>(
+    /** Null when the reply has the reason why the user cannot continue */
+    const loadConsent = async (
+      request: InteractionRequest,
+      reply: FastifyReply,
+    ) => {
+      const { interaction, clientId, redirectUri, resource } =
+        await loadInteraction(request, reply, request.params.uid);
+      const userId = interaction.session?.accountId;
+      if (interaction.prompt.name !== "consent" || !userId)
+        throw new errors.SessionNotFound("The interaction is not a consent");
+
+      const { actor, refusal } = await loadOAuthAccess(context, {
+        userId,
+        resource,
+      });
+      if (refusal) {
+        await sendMessage(
+          reply,
+          403,
+          createAccessRefusalMessage(refusal, resource, samUrl),
+        );
+        return null;
+      }
+
+      const client = await provider.Client.find(clientId);
+
+      return {
+        interaction,
+        clientId,
+        clientName: client?.clientName ?? clientId,
+        redirectUri,
+        actor,
+        // Only an MCP client has tools
+        toolGroups:
+          resource === OAuthResource.Mcp
+            ? listGrantToolGroups(actor, false)
+            : null,
+      };
+    };
+    routes.get(
       getInteractionPath(":uid"),
-      async (request, reply) => {
+      async (request: InteractionRequest, reply) => {
         const { uid } = request.params;
-        const { interaction, clientId, redirectUri, resource } =
-          await loadInteraction(request, reply, uid);
+        const { interaction } = await loadInteraction(request, reply, uid);
         if (interaction.prompt.name === "login")
           return startDiscordLogin(request, reply, uid);
 
-        const userId = interaction.session?.accountId;
-        if (!userId) throw new Error("The consent has no user");
+        const consent = await loadConsent(request, reply);
+        if (!consent) return reply;
 
-        const { actor, refusal } = await loadOAuthAccess(context, {
-          userId,
-          resource,
-        });
-        if (refusal)
-          return sendMessage(
-            reply,
-            403,
-            createAccessRefusalMessage(refusal, resource, samUrl),
-          );
-
-        const client = await provider.Client.find(clientId);
-
+        const { clientId, clientName, redirectUri, actor, toolGroups } =
+          consent;
         return sendPage(
           reply,
           200,
           renderConsentPage({
             action: getInteractionPath(uid),
-            resource,
-            clientName: client?.clientName ?? clientId,
-            clientHost:
-              resource === OAuthResource.Mcp ? new URL(clientId).host : null,
+            clientName,
+            clientHost: toolGroups && new URL(clientId).host,
             redirectUri,
             userName: actor.citizen?.handle ?? "Unbekannt",
+            content: toolGroups
+              ? renderMcpConsent(clientName, toolGroups)
+              : DESKTOP_COMPANION_CONSENT,
           }),
           redirectUri,
         );
       },
     );
 
-    routes.post<{ Params: { uid: string } }>(
+    routes.post(
       getInteractionPath(":uid"),
-      async (request, reply) => {
-        const { interaction, clientId, redirectUri, resource } =
-          await loadInteraction(request, reply, request.params.uid);
-        const userId = interaction.session?.accountId;
-        if (interaction.prompt.name !== "consent" || !userId)
-          throw new errors.SessionNotFound("The interaction is not a consent");
+      async (request: InteractionRequest, reply) => {
+        const consent = await loadConsent(request, reply);
+        if (!consent) return reply;
 
         // A second click on the button
+        const { interaction } = consent;
         if (interaction.result)
           return reply.redirect(interaction.returnTo, 303);
 
-        const form = consentFormSchema.safeParse(request.body);
-        if (!form.success)
-          return reply.redirect(getInteractionPath(request.params.uid), 303);
-
-        if (form.data.decision === ConsentDecision.Deny)
+        const form = request.body as URLSearchParams;
+        const decision = z
+          .enum(ConsentDecision)
+          .parse(form.get(ConsentField.Decision));
+        if (decision === ConsentDecision.Deny)
           return finishInteraction(
             request,
             reply,
@@ -245,23 +298,16 @@ export const registerInteractionRoutes = (
             false,
           );
 
-        const { actor, refusal } = await loadOAuthAccess(context, {
-          userId,
-          resource,
-        });
-        if (refusal)
-          return sendMessage(
-            reply,
-            403,
-            createAccessRefusalMessage(refusal, resource, samUrl),
-          );
-
-        const client = await provider.Client.find(clientId);
+        const { clientId, clientName, redirectUri, actor, toolGroups } =
+          consent;
         const { grantId } = await createGrant(context, actor, {
           clientId,
-          clientName: client?.clientName ?? clientId,
+          clientName,
           redirectUri,
-          customName: form.data.custom_name ?? null,
+          customName: grantCustomNameSchema.parse(
+            form.get(ConsentField.CustomName) ?? "",
+          ),
+          disabledToolNames: getDisabledToolNames(toolGroups ?? [], form),
           userAgent: request.headers["user-agent"] ?? null,
         });
 

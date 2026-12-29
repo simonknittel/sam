@@ -18,7 +18,19 @@ ul{padding-left:1.25rem}
 .muted{color:#a3a3a3;font-size:.875rem;overflow-wrap:anywhere}
 form{display:flex;flex-direction:column;gap:1rem}
 label{display:flex;flex-direction:column;gap:.25rem}
-input{width:100%;padding:.5rem .75rem;border:1px solid #525252;border-radius:.25rem;background:#171717;color:inherit;font:inherit}
+input:not([type=checkbox]){width:100%;padding:.5rem .75rem;border:1px solid #525252;border-radius:.25rem;background:#171717;color:inherit;font:inherit}
+input[type=checkbox]{flex:none;width:1.25rem;height:1.25rem;margin:0;accent-color:#b92222;cursor:pointer}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+legend{padding:0;font-weight:700}
+.group{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 0;border-bottom:1px solid #ffffff1a}
+.group>details{flex:1;min-width:0}
+summary{cursor:pointer;font-weight:700}
+summary:hover{color:#fff;text-decoration:underline}
+summary .muted{font-weight:400}
+.tools{list-style:none;margin-top:.75rem;padding:0;display:flex;flex-direction:column;gap:.75rem}
+.tool{flex-direction:row;align-items:flex-start;gap:.75rem;cursor:pointer}
+.tool .muted{display:block}
+.group:has(>input:not(:checked)) .tools{opacity:.4;pointer-events:none}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
 .reversed{flex-direction:row-reverse;justify-content:flex-start}
 .button{padding:.5rem 1.25rem;border:1px solid #b92222;border-radius:.25rem;background:#b92222;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}

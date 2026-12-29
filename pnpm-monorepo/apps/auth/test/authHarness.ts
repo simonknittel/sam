@@ -57,6 +57,30 @@ const createSigningKeyValue = () =>
     }),
   ).toString("base64");
 
+export interface ConsentChoice {
+  readonly customName?: string;
+  readonly disabledTools?: readonly string[];
+  readonly disabledGroups?: readonly string[];
+}
+
+/** The form of the consent page as a browser sends it: only the checked boxes */
+const createConsentForm = (
+  markup: string,
+  { customName = "", disabledTools = [], disabledGroups = [] }: ConsentChoice,
+) => {
+  const form = new URLSearchParams({
+    decision: "allow",
+    custom_name: customName,
+  });
+  const unchecked = new Set([...disabledTools, ...disabledGroups]);
+  for (const [, name = "", value = ""] of markup.matchAll(
+    /name="(enabled_\w+)"\s+value="([^"]+)"/g,
+  ))
+    if (!unchecked.has(value)) form.append(name, value);
+
+  return form;
+};
+
 /** A browser that follows the redirects inside of the login service */
 export class TestBrowser {
   readonly #cookies = new Map<string, string>();
@@ -75,7 +99,7 @@ export class TestBrowser {
   }
 
   /** Stops at a page, or at a redirect to a different origin */
-  async open(url: string, form?: Record<string, string>) {
+  async open(url: string, form?: Record<string, string> | URLSearchParams) {
     let target = new URL(url, this.origin);
     let init: RequestInit = form
       ? { method: "POST", body: new URLSearchParams(form) }
@@ -208,10 +232,22 @@ export const startAuth = async () => {
     return browser.open(discord.createCallbackUrl(url, account));
   };
 
+  /** Opens the consent and clicks "Erlauben" */
+  const approve = async (
+    browser: TestBrowser,
+    consentUrl: string,
+    choice: ConsentChoice = {},
+  ) => {
+    const { text } = await browser.open(consentUrl);
+
+    return browser.open(consentUrl, createConsentForm(text, choice));
+  };
+
   return {
     ...testContext,
     context,
     issuer,
+    approve,
     discord,
     documents,
     turnedOffResources,
@@ -234,15 +270,12 @@ export const startAuth = async () => {
       clientId: string,
       redirectUri: string,
       account: FakeDiscordAccount,
-      form: Record<string, string> = {},
+      choice?: ConsentChoice,
     ) => {
       const browser = new TestBrowser(issuer);
       const { url, codeVerifier } = createAuthorization(clientId, redirectUri);
       const consent = await signIn(browser, url, account);
-      const { url: answerUrl } = await browser.open(consent.url, {
-        decision: "allow",
-        ...form,
-      });
+      const { url: answerUrl } = await approve(browser, consent.url, choice);
       const answer = new URL(answerUrl);
       const code = answer.searchParams.get("code");
       if (!code) throw new Error(`No code, but ${answerUrl}`);

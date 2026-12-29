@@ -19,6 +19,7 @@ import {
   startAuth,
   TEST_NOW,
   truncateAllTables,
+  type ConsentChoice,
   type TestAuth,
 } from "../test/authHarness.js";
 
@@ -33,13 +34,13 @@ const atSecond = (second: number) =>
 
 const connectClaudeCode = async (
   { discordAccount }: Awaited<ReturnType<typeof createMember>>,
-  form?: Record<string, string>,
+  choice?: ConsentChoice,
 ) =>
   auth.connect(
     CLAUDE_CODE.client_id,
     CLAUDE_CODE_REDIRECT_URI,
     discordAccount,
-    form,
+    choice,
   );
 
 beforeEach(async () => {
@@ -53,16 +54,18 @@ afterEach(async () => {
   await auth.stop();
 });
 
-test("an MCP client gets tokens for the API service, and the user gave it a name", async () => {
+test("an MCP client gets tokens for the API service, with the name and the tools that the user selected", async () => {
   const member = await createMember("Owner");
 
   const { consent, answer, tokens } = await connectClaudeCode(member, {
-    custom_name: " Laptop ",
+    customName: " Laptop ",
+    disabledTools: ["get_user"],
+    disabledGroups: ["wiki"],
   });
 
   expect(consent.text).toContain("Claude Code");
   expect(consent.text).toContain("claude.ai");
-  // The Enter key in the name field uses the first button
+  // A browser uses the first button of the form for the Enter key
   expect(/value="(allow|deny)"/.exec(consent.text)?.[1]).toBe("allow");
   // Else the browser shows the page without its look
   const style = /<style>([\s\S]*?)<\/style>/.exec(consent.text)?.[1] ?? "";
@@ -109,6 +112,10 @@ test("an MCP client gets tokens for the API service, and the user gave it a name
     redirectHost: "localhost",
     userAgent: "Test browser",
   });
+  const { grant } = await resolvePrincipal(apiContext, token);
+  expect(grant.disabledToolNames).toContain("get_user");
+  expect(grant.disabledToolNames).toContain("get_wiki_page");
+  expect(grant.disabledToolNames).not.toContain("list_tasks");
   expect(auth.auditEvents.map(({ type }) => type)).toEqual([
     AuditEventType.USER_LOGIN_V3,
     AuditEventType.OAUTH_GRANT_CREATED_V2,

@@ -114,7 +114,7 @@ test("each connection needs a new login, also for a different person in the same
     );
 
     expect(consent.text).toContain(handle);
-    const { url } = await browser.open(consent.url, { decision: "allow" });
+    const { url } = await auth.approve(browser, consent.url);
     expect(new URL(url).searchParams.has("code")).toBe(true);
   }
 });

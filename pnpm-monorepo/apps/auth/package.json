@@ -23,6 +23,7 @@
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
     "@sam-monorepo/infrastructure": "workspace:*",
+    "@sam-monorepo/mcp": "workspace:*",
     "fastify": "5.12.10",
     "jose": "6.3.1",
     "oidc-provider": "9.16.2",

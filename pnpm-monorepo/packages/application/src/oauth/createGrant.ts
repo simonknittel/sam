@@ -1,5 +1,7 @@
 import {
   AuditEventType,
+  getSettingFamilyKey,
+  SettingFamily,
   USER_AGENT_MAXIMUM_LENGTH,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
@@ -20,6 +22,11 @@ export interface CreateGrantInput {
   readonly redirectUri: string;
   /** See `grantCustomNameSchema` */
   readonly customName: string | null;
+  /**
+   * The caller makes sure that the tools exist. Only a grant of the MCP server
+   * has tools.
+   */
+  readonly disabledToolNames: readonly string[];
   readonly userAgent: string | null;
 }
 
@@ -48,6 +55,7 @@ export const createGrant = (
     clientName,
     redirectUri,
     customName,
+    disabledToolNames,
     userAgent,
   }: CreateGrantInput,
 ): Promise<{ readonly grantId: string }> =>
@@ -66,6 +74,17 @@ export const createGrant = (
         userAgent: userAgent?.slice(0, USER_AGENT_MAXIMUM_LENGTH) ?? null,
         scope: getOAuthResourceScope(resource),
         resource: getOAuthResourceUrl(context, resource).href,
+        // The audit event of the grant holds these switches
+        settings: {
+          createMany: {
+            data: disabledToolNames.map((toolName) => ({
+              key: getSettingFamilyKey(SettingFamily.McpTool, toolName),
+              value: false,
+              updatedAt: context.now(),
+              updatedById: actor.citizen?.id ?? null,
+            })),
+          },
+        },
       },
       select: { id: true },
     });
@@ -78,7 +97,7 @@ export const createGrant = (
           clientId,
           clientName,
           customName,
-          disabledToolNames: [],
+          disabledToolNames: [...disabledToolNames],
         },
         createdById: actor.userId,
       },

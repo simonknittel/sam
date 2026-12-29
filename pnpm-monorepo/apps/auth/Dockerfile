@@ -22,6 +22,7 @@ COPY packages/changelog/package.json packages/changelog/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
 COPY packages/infrastructure/package.json packages/infrastructure/
+COPY packages/mcp/package.json packages/mcp/
 COPY packages/wiki-editor/package.json packages/wiki-editor/
 RUN pnpm install --frozen-lockfile --filter "@sam-monorepo/auth..." --ignore-scripts
 
@@ -32,6 +33,7 @@ COPY packages/changelog packages/changelog
 COPY packages/database packages/database
 COPY packages/domain packages/domain
 COPY packages/infrastructure packages/infrastructure
+COPY packages/mcp packages/mcp
 COPY packages/wiki-editor packages/wiki-editor
 COPY apps/auth apps/auth
 # The build of packages/database generates the Prisma client
