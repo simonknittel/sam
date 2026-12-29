@@ -31,12 +31,7 @@ A selection of the features:
 - Cornerstone Image Browser: Compare Star Citizen item skins with data from the Cornerstone database
 - More: file uploads, in-app changelog, penalty points, statistics, avatar creator, cargo container calculator and timezone tools
 
-## Core technologies
+## Documentation
 
-Next.js, PostgreSQL, Vercel, Tailwind CSS, TypeScript, React, AWS
-
-See [docs/architecture](./docs/architecture/README.md) for the systems, the structure of the code and the design of the features.
-
-## License
-
-AGPL-3.0 (see [LICENSE](./LICENSE))
+- [Architecture](./docs/architecture/README.md): the systems, the structure of the code and the design of the features
+- [Development](./docs/development/README.md): the setup, the releases and the conventions of the work on the repository

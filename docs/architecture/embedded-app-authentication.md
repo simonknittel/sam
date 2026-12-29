@@ -27,9 +27,9 @@ key of SAM.
 | Audience (`aud`) | A string agreed with us for each app                                             |
 | Lifetime         | 5 minutes (default, see [Exceptions](#exceptions))                               |
 
-Each SAM environment (production, preview, local development) signs with
-its own key. Thus a token from a preview deployment can never verify as a
-production token. Also pin `iss` to make that explicit.
+Each SAM environment (production, local development) signs with its own
+key. Thus a token from local development can never verify as a production
+token. Also pin `iss` to make that explicit.
 
 ## Enable the tokens for your app
 
@@ -159,7 +159,7 @@ Requirements, with the most important first:
 2. **Pin `aud` to your own audience string.** Without this, the controller
    of a different embed target can replay the token of a user against your
    app.
-3. **Pin `iss`.** This keeps a preview token out of production.
+3. **Pin `iss`.** This keeps a token of local development out of production.
 4. **Let the library enforce the expiry.** Each JWT library does this by
    default; do not increase the clock tolerance.
 5. **Get the JWKS from the URL and let it refresh.** Do not hardcode the

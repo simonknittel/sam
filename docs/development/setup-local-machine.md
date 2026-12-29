@@ -117,7 +117,7 @@ openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt 
 
 The relay service of the Remote Control Program also needs the key: it verifies the connection tokens with the public key set of the app, and without the key it refuses each token.
 
-**Each environment must have its own key** (local, preview and production). Else a token of a preview deployment is also valid in production. For deployments, see [Test and Production](./setup-test-and-production.md#7-set-up-vercel).
+**Each environment must have its own key** (local and production). Else a local token is also valid in production. For production, see [Set up the app](./setup-test-and-production.md#7-set-up-the-app).
 
 ### Statistics dashboard (Grafana)
 

@@ -18,7 +18,7 @@ flowchart LR
     relay["<b>Relay service</b><br/>live data and actions<br/>of the game client"]
     collab["<b>Collab server</b><br/>realtime editing<br/>of the wiki"]
     lambda["<b>Lambda functions</b> (AWS)<br/>scheduled jobs,<br/>notifications, emails"]
-    app["<b>Next.js app</b> (Vercel)<br/>pages, login, permissions,<br/>MCP server"]
+    app["<b>Next.js app</b><br/>pages, login, permissions,<br/>MCP server"]
   end
 
   subgraph infrastructure [Infrastructure services]

@@ -21,7 +21,7 @@ To rename a trigger or to remove a field of a trigger schema, the router must ac
 
 Each tracked changelog entry (`tracked: true`) notifies the citizens one time, at most 15 minutes after its release is live. The entries are files of the app, and the Lambda functions deploy independently of it. Thus the job `changelogEntries` of `frequent-automations` asks the live app for its tracked entries (`/api/changelog/tracked-entries`), and announces the entries without a row in `AnnouncedChangelogEntry` ([`announceChangelogEntries.ts`](../../pnpm-monorepo/packages/application/src/changelog/announceChangelogEntries.ts)).
 
-- The function needs the environment variable `BASE_URL` with the address of the app. The firewall of the app must not stop its request (see [Set up Vercel](../development/setup-test-and-production.md#7-set-up-vercel)).
+- The function needs the environment variable `BASE_URL` with the address of the app. The firewall of the app must not stop its request (see [Set up the app](../development/setup-test-and-production.md#7-set-up-the-app)).
 - An entry from before the start date (`ANNOUNCED_SINCE`) does not notify.
 - An entry notifies only the citizens for whom the changelog shows it as new: they have the permission of `requires_permission`, confirmed their email on the day of the entry or before, and have not read the entry.
 - The notification and the entry are one read state. The link of the notification has the parameter `entry`, thus the page also shows the entry and marks it as read after a click on a web push.

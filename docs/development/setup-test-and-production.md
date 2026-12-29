@@ -6,9 +6,9 @@ Create a database for each environment. The server must have:
 
 1. PostgreSQL 18 with TimescaleDB in the community edition, like the image of the `psql` service in [compose.yml](../../compose.yml). The Apache 2 edition (the image tags with `-oss`) has no compression and no continuous aggregates.
 2. `timescaledb` in `shared_preload_libraries` (a change needs a restart of the server), and `timescaledb.telemetry_level = off`.
-3. The extension in each database of SAM, before the first `prisma migrate deploy`. Only a superuser can create it: `CREATE EXTENSION IF NOT EXISTS timescaledb;`.
+3. The extension in the database of SAM, before the first `prisma migrate deploy`. Only a superuser can create it: `CREATE EXTENSION IF NOT EXISTS timescaledb;`.
 4. The user of the app as the owner of the database. With this user, the migrations create the extensions `pg_trgm` and `citext`.
-5. A connection limit of the user of the app that is much higher than the normal use. Each function instance of Vercel and the collab server keep a pool of up to 10 connections (the default of `DATABASE_POOL_SIZE`). During a deployment, the instances of the old and of the new deployment hold their pools at the same time, because a frozen instance does not close its idle connections.
+5. A connection limit of the user of the app that is much higher than the normal use. Each process that uses the database keeps a pool of up to 10 connections (the default of `DATABASE_POOL_SIZE`): the app, the collab server, the relay service and each instance of a Lambda function.
 
 ## 2. Set up Cloudflare R2
 
@@ -22,12 +22,14 @@ Create a database for each environment. The server must have:
 
 1. Create the variables and secrets of the repository and the environments with their variables and secrets
 
-   | Environment             | Variables                                                                                                                         | Secrets                                                                   |
-   | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`                                                         |
-   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                                          |                                                                           |
-   | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                                    |                                                                           |
-   | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (see [7. Set up Vercel](#7-set-up-vercel)) | `DATABASE_URL`, `SOKETI_APP_SECRET`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` |
+   | Environment             | Variables                | Secrets                                              |
+   | ----------------------- | ------------------------ | ---------------------------------------------------- |
+   | (repository)            | `DOCKERHUB_USERNAME`     | `DOCKERHUB_TOKEN`                                    |
+   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS` |                                                      |
+   | `lambda-functions-test` | `IAM_ROLE_ARN`           |                                                      |
+   | `Production`            |                          | `DATABASE_URL`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` |
+
+   Let only the branch `main` use the environment `Production` (in Settings/Environments/Production/Deployment branches and tags).
 
    Create `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` with `openssl rand -base64 32`. Do not change it: the IDs of the server actions depend on it, thus a new key makes the open tabs fail once after the next release. The image of the app contains the key, because the build writes it into its output.
 
@@ -85,23 +87,14 @@ Create a database for each environment. The server must have:
    2. `AWS_PROFILE=sam-test terraform init -backend-config=test.s3.tfbackend -reconfigure`
    3. `AWS_PROFILE=sam-test terraform apply -var-file="test.tfvars"`
 
-## 7. Set up Vercel
+## 7. Set up the app
 
-1. Set `Root Directory` to `pnpm-monorepo/apps/app`. Keep "Include source files outside of the Root Directory in the Build Step" enabled. The build needs the workspace lockfile and `pnpm-workspace.yaml` at the `pnpm-monorepo` root.
-2. Add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1`, so that Vercel uses the pinned pnpm version. Vercel reads the `packageManager` field from the package.json at the repository root, not from the Root Directory. Thus the pin is in `/package.json`. Keep it identical to the pin in `pnpm-monorepo/package.json`.
-3. Add the settings of the app to the Production environment. [env.ts](../../pnpm-monorepo/apps/app/src/env.ts) describes each variable and its default. `APP_BASE_URL` and `NEXTAUTH_URL` have the same value, the public address of the app.
-4. The file `pnpm-monorepo/apps/app/vercel.json` configures the `Ignored Build Step` in code. It runs `.vercel/ignore-step.sh` from the repository root. Remove each `Ignored Build Step` override from the dashboard.
-5. Create the frozen `production-gate` branch. Create a ruleset that blocks all pushes to this branch, with no bypass actors. Vercel requires that the Production Branch exists in the repository, but this branch must never move: an accidental push to it would start a git-driven production deployment.
-6. Set `Production Branch` (Settings > Environments > Production) to `production-gate`. Then only the [Release workflow](./releasing.md) creates production deployments.
-7. Create a Vercel CLI policy for the Release workflow (Team Settings > Build and Deployment > OIDC Policies > Vercel CLI Policies).
-   - Provider: GitHub Actions (issuer `https://token.actions.githubusercontent.com`)
-   - Claims: `aud=https://github.com/simonknittel`, `repository=simonknittel/sam`, `ref=refs/heads/main`. The `ref` claim makes sure that only workflow runs on `main` get a token.
-   - Command: `deploy`
-   - Project: only this project
-8. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
-9. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment, not the key of the local machine (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a local token can verify as a production token. If the variable is not set, the feature is disabled for that environment.
-10. Set the Node.js version (Settings > Build and Deployment) to the major version of `engines.node` in `pnpm-monorepo/apps/app/package.json`. Vercel uses `engines.node`. When the settings show a different version, the build log shows a warning.
-11. If the Bot Protection of the firewall is active, it answers each request without a browser with the status 429. Add each path that a machine calls to a firewall rule with the action `Bypass`, for example `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path. Do not test it only from an address that the rule also contains.
+1. Run the image `ghcr.io/simonknittel/sam-app` (see [Release workflow](./releasing.md#release-workflow)) as a container on a server. Pin the tag of a commit SHA with its digest, not `latest`. The container listens on port 3000.
+2. Give the container a public host name with TLS. Put a reverse proxy in front of the container that shows a maintenance page while the container restarts.
+3. Set the environment variables of the container. The container reads them when it starts. [env.ts](../../pnpm-monorepo/apps/app/src/env.ts) describes each variable and its default. `APP_BASE_URL` and `NEXTAUTH_URL` have the same value, the public address of the app. Keep the production values with the deployment of the server, not in this repository. Of the settings, only the key of the server actions (see [4. Set up GitHub](#4-set-up-github)), `RELEASE_NUMBER` and `COMMIT_SHA` go into the image.
+4. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for production, not the key of the local machine (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a local token can verify as a production token. If the variable is not set, the feature is disabled.
+5. Collect the output of the container: the app writes its logs there. To send the traces over OTLP, set `ENABLE_INSTRUMENTATION` and the `OTEL_EXPORTER_OTLP_*` variables (see [Tracing and logs](./setup-local-machine.md#tracing-and-logs-opentelemetry)).
+6. If a firewall in front of the app blocks the requests without a browser, let the paths that a machine calls pass, for example `/.well-known/`, `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path.
 
 ## 8. Remaining manual steps
 
@@ -164,11 +157,11 @@ the page shows a note. A Grafana that shows the dashboard must have:
    [grafana/provisioning/dashboards/statistics.yaml](../../grafana/provisioning/dashboards/statistics.yaml)).
    A change of the dashboard goes live when you update the file.
 
-Then set `STATISTICS_GRAFANA_URL` for the environment in Vercel. The value
-is the origin of the Grafana (scheme, host and port, for example
+Then set `STATISTICS_GRAFANA_URL` for the app (see
+[7. Set up the app](#7-set-up-the-app)). The value is the origin of the
+Grafana (scheme, host and port, for example
 `https://statistics.example.com`), without a path and without a user name
-or password. The page also needs `EMBED_JWT_PRIVATE_KEY` (see
-[7. Set up Vercel](#7-set-up-vercel)).
+or password. The page also needs `EMBED_JWT_PRIVATE_KEY`.
 
 ## 10. Set up the relay service of the Remote Control Program
 
@@ -206,7 +199,7 @@ works only on the machine.
    - `APP_BASE_URL`: the `APP_BASE_URL` of the app, the issuer of
      the tokens. The relay service reads the public key set at
      `<APP_BASE_URL>/.well-known/jwks.json`. The key of the app is in
-     [7. Set up Vercel](#7-set-up-vercel).
+     [7. Set up the app](#7-set-up-the-app).
    - `PUSHER_CHANNELS_*`: the Soketi app of the app, thus the values of
      `PUSHER_CHANNELS_*` of the app. `PUSHER_CHANNELS_HOST` is a host name without a scheme. For a
      host with TLS, set `PUSHER_CHANNELS_USE_TLS=true` and the port with
@@ -227,9 +220,8 @@ works only on the machine.
      [Operations and tests](../architecture/remote-control-program/README.md#operations-and-tests)).
 4. Make sure that `/health` answers, and that the relay service closes a
    WebSocket connection without a valid token.
-5. Set `RELAY_URL` (for example `wss://sam-relay.example.com`) in the
-   Production environment of Vercel, not in the Preview environment. The
-   app sends the internal requests to the same host with HTTPS, or to
+5. Set `RELAY_URL` for the app (for example `wss://sam-relay.example.com`).
+   The app sends the internal requests to the same host with HTTPS, or to
    `RELAY_INTERNAL_URL` if you set it.
 
 ## 11. Set up the search index
@@ -266,8 +258,7 @@ searches show an error or find nothing.
    approximately 20 minutes.
 6. Make sure that the key of the app works: a server can ban a client that sends
    many requests with a wrong key. Then set `MEILISEARCH_URL` and
-   `MEILISEARCH_SEARCH_KEY` (the key of the app) in the Production environment
-   of Vercel, not in the Preview environment. The next deployment of the app
-   uses them. An app in the same network as Meilisearch can use an internal
-   address (see [env.ts](../../pnpm-monorepo/apps/app/src/env.ts)). The function
-   needs the public address.
+   `MEILISEARCH_SEARCH_KEY` (the key of the app) for the app. An app in the
+   same network as Meilisearch can use an internal address (see
+   [env.ts](../../pnpm-monorepo/apps/app/src/env.ts)). The function needs the
+   public address.

@@ -12,7 +12,7 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 
 | Host              | Runtime           | Role                                                                                                                                                                                               |
 | ----------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/app`        | Next.js on Vercel | The web app: pages, server actions, tRPC, route handlers, the login (next-auth), the OAuth authorization server and the MCP endpoint                                                               |
+| `apps/app`        | Next.js container | The web app: pages, server actions, tRPC, route handlers, the login (next-auth), the OAuth authorization server and the MCP endpoint                                                               |
 | `apps/lambda`     | AWS Lambda        | Automations and the notification router: `email-function`, `frequent-automations`, `midnight-automations`, `notification-router`, `scrape-discord-events`, `search-index`                          |
 | `apps/collab`     | Node.js container | The realtime backend of the wiki (Hocuspocus)                                                                                                                                                      |
 | `apps/relay`      | Node.js container | The relay service of the [Remote Control Program](./remote-control-program/README.md#relay): the WebSocket connections of the runtimes, the uploads and the delivery to the viewers through Soketi |

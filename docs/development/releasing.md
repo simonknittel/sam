@@ -1,22 +1,20 @@
 # Releases
 
-There is a single branch (`main`). A push to `main` alone never deploys to production:
+There is a single branch (`main`). A push to `main` alone never changes production:
 
-- Vercel builds nothing for pushes (see the [ignored build step](../../.vercel/ignore-step.sh)). The Production Branch of the project points to `production-gate`, a frozen branch with a ruleset that blocks all pushes. Vercel requires that the Production Branch exists in the repository.
+- The app goes live only when you pin its new image in the deployment of the server (see [Release workflow](#release-workflow)). The same applies to the [collab server](#collab-server) and the [relay service](#relay-service).
 - Only the [Release workflow](../../.github/workflows/release.yml) deploys the Lambda functions. As an alternative, start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) manually.
 
 ## Release workflow
 
-The [Release workflow](../../.github/workflows/release.yml) is the only procedure that deploys to production. First, it gives the release the next release number and creates the Git tag and the GitHub release `release-<number>` on the commit. The app shows the number and the short commit SHA in the footer of the dashboard. If this job fails, the workflow stops before it changes production. Then it runs four jobs in parallel:
+The [Release workflow](../../.github/workflows/release.yml) makes each release. First, it gives the release the next release number and creates the Git tag and the GitHub release `release-<number>` on the commit. The app shows the number and the short commit SHA in the footer of the dashboard. If this job fails, the workflow stops before it changes production. Then it runs two jobs in parallel:
 
-- Send the `deploying` event to the `releases` channel of Soketi
 - Deploy the Lambda functions to AWS
-- Deploy the app to Vercel (through `vercel deploy --prod`; Vercel builds the app on its infrastructure with the production environment variables)
-- Build the image of the app, and push it to ghcr.io with the tags `latest` and the commit SHA. ghcr.io keeps the 5 newest images.
+- Build the image of the app (`ghcr.io/simonknittel/sam-app`), and push it to ghcr.io with the tags `latest` and the commit SHA. ghcr.io keeps the 5 newest images.
 
-When the two deployments are complete, the workflow sends the `new` event to the `releases` channel of Soketi.
+The two jobs do not depend on each other. If the Lambda job fails, the image can still go to ghcr.io. Thus examine each job, not only the status of the run.
 
-The two deployments do not depend on each other. If the Lambda job fails, the app deployment can still succeed. If Soketi does not confirm an event, the job of this event fails, but the deployments continue. Thus examine each job, not only the status of the run.
+To make the app live, pin the deployment of the server to the tag of the commit SHA with its digest. The deployment restarts the container, and sends the `deploying` and `new` events to the `releases` channel of Soketi. While the container restarts, the reverse proxy shows a maintenance page. Thus each release has a short gap.
 
 The workflow deploys the Lambda functions to the **test** AWS environment. A production AWS account does not exist yet, thus the test environment intentionally also operates as production (see [setup-test-and-production.md](./setup-test-and-production.md)).
 
@@ -30,7 +28,7 @@ Do not delete the tag with the highest number: the next release then uses its nu
 
 ## Notification triggers
 
-The app and the Lambda functions send the notification triggers (`triggerNotificationsAfterSave()`), and the notification router parses them with the trigger schemas. The Release workflow deploys the app and the Lambda functions in parallel. For a change that the router of the release in production does not accept (a new trigger, a renamed trigger, a new required field):
+The app and the Lambda functions send the notification triggers (`triggerNotificationsAfterSave()`), and the notification router parses them with the trigger schemas. The app and the Lambda functions do not go live at the same time (see [Release workflow](#release-workflow)). For a change that the router of the release in production does not accept (a new trigger, a renamed trigger, a new required field):
 
 1. Make the router accept the old and the new form.
 2. Start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) before the Release workflow, so that the router accepts the new form before the app sends it.
@@ -38,7 +36,7 @@ The app and the Lambda functions send the notification triggers (`triggerNotific
 
 ## Settings of the search index
 
-The app and the index job (a Lambda function) deploy in parallel. Meilisearch refuses a search in a field that is not in `searchableAttributes` of `CONTENT_INDEX_SETTINGS`, and then the complete search fails. For a new field:
+The app and the index job (a Lambda function) do not go live at the same time. Meilisearch refuses a search in a field that is not in `searchableAttributes` of `CONTENT_INDEX_SETTINGS`, and then the complete search fails. For a new field:
 
 1. Start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) before the Release workflow.
 2. Wait for the next run of the index job (at most 5 minutes) and until Meilisearch processed the settings.
@@ -64,10 +62,12 @@ The browser runtime is a part of the app. When a release of the app needs a new 
 
 ## Releases and rollbacks
 
-Start the Release workflow manually. The `git_ref` input selects the commit that the workflow deploys:
+Start the Release workflow manually. The `git_ref` input selects the commit that the workflow releases:
 
 - Keep the input empty to release the latest commit of `main`
 - Enter an older commit SHA to roll back
+
+Then pin the deployment of the server to the new image of the app (see [Release workflow](#release-workflow)). To roll back only the app, pin the deployment to an older image of the app.
 
 ## Database migrations
 
@@ -77,18 +77,17 @@ By default, the Prisma client names all columns of a model in its queries. Thus 
 
 - **A migration that adds a column or a table:** apply it before the release that deploys the change. The release that is in production continues to operate if the new column is nullable or has a default value.
 - **A migration that removes a column that is nullable or has a default value:** first release the app and, if it uses the model, the relay service without the field. Then apply the migration. The releases without the field operate while the column still exists, because their writes do not name it.
-- **Any other migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Start the Release workflow immediately after the migration.
+- **Any other migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Release the app immediately after the migration (see [Releases and rollbacks](#releases-and-rollbacks)).
 
 ## Node.js major update
 
-Update to a new major version only after the start of its long-term support (LTS). Put these changes into one pull request: `pnpm-monorepo/.nvmrc`, the launch configuration of VS Code, `engines` of the app, the runtime of the Lambda functions (`terraform/*.tf`), the base images of the collab server and the relay service, and `@types/node`. The build script of the Lambda functions reads its esbuild target from `.nvmrc`.
+Update to a new major version only after the start of its long-term support (LTS). Put these changes into one pull request: `pnpm-monorepo/.nvmrc`, the launch configuration of VS Code, `engines` of the app, the runtime of the Lambda functions (`terraform/*.tf`), the base images of the app, the collab server and the relay service, and `@types/node`. The build script of the Lambda functions reads its esbuild target from `.nvmrc`.
 
-1. Start the update when AWS Lambda has the runtime (see [Lambda runtimes](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)) and Vercel supports the version (see [Node.js versions on Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). The release is the first build on Vercel with the new version.
-2. Build the images of the collab server and the relay service locally: the build workflows run only on `main`. The tags of the base images contain the Alpine version, which can be different for the new major version.
+1. Start the update when AWS Lambda has the runtime (see [Lambda runtimes](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)).
+2. Build the images of the app, the collab server and the relay service locally: the build workflows run only on `main`. The tags of the base images contain the Alpine version, which can be different for the new major version.
 3. Make sure that the [terraform plan workflow](../../.github/workflows/terraform-plan.yml) of the pull request shows only the changes of the runtime, because the apply in step 5 applies everything on `main`. If the workflow does not accept the new runtime, update the AWS provider in the same pull request.
 4. Merge the pull request.
 5. Start the [terraform apply workflow](../../.github/workflows/terraform-apply.yml) with the environment `test` (also production, see [Release workflow](#release-workflow)). Do this before the release: the current code also operates on the new runtime, but code for the new esbuild target can fail on the old runtime.
-6. Set the Node.js version in the settings of the Vercel project to the new major version (see [Set up Vercel](./setup-test-and-production.md#7-set-up-vercel)).
-7. Start the Release workflow (see [Releases and rollbacks](#releases-and-rollbacks)).
-8. Deploy the new images of the [collab server](#collab-server) and of the [relay service](#relay-service).
-9. On each development machine, run `nvm install` in `pnpm-monorepo`.
+6. Start the Release workflow, and pin the new image of the app (see [Releases and rollbacks](#releases-and-rollbacks)).
+7. Deploy the new images of the [collab server](#collab-server) and of the [relay service](#relay-service).
+8. On each development machine, run `nvm install` in `pnpm-monorepo`.

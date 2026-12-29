@@ -74,4 +74,4 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - **terraform validate / plan / apply**: infrastructure changes (see [docs/development/setup-test-and-production.md](./docs/development/setup-test-and-production.md))
 - **Release**, **Deploy Lambda functions**: production deployments (see [docs/development/releasing.md](./docs/development/releasing.md))
 - **Production database migrations**: applies the migrations of `main` to the production database; started manually (see [docs/development/changing-database-schema.md](./docs/development/changing-database-schema.md))
-- **Build Lambda functions**, **Send release event**: reusable helper workflows; Deploy Lambda functions and Release call them
+- **Build Lambda functions**: a reusable helper workflow; Deploy Lambda functions and Release call it
