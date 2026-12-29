@@ -64,7 +64,7 @@ The guides of the apps (`<App>Guide.tsx`, with the screenshots in `assets/guide/
 
 A change that modifies user-facing behavior, adds a feature, fixes a bug or removes functionality can get a changelog entry. The maintainer decides if an entry is necessary. Formatting, refactoring without a change in behavior, and dependency updates without an effect on the API get no entry.
 
-An entry is one Markdown file (GitHub Flavored Markdown) with a YAML header block in [`changelog/entries/`](../../pnpm-monorepo/apps/app/src/modules/changelog/entries). Use an existing entry as the template. Put images into `changelog/assets/`.
+An entry is one Markdown file (GitHub Flavored Markdown) with a YAML header block in [`packages/changelog/entries/`](../../pnpm-monorepo/packages/changelog/entries). Use an existing entry as the template. Put images into `packages/changelog/assets/`.
 
 The `key` in the header is the file name without `.md`. Do not change the key of an existing entry, because the read markers, the notifications and the system log store it.
 

@@ -1,6 +1,6 @@
 import { AppId, ChangelogEntryKind } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";
-import { parseChangelogEntries } from "./parseChangelogEntries";
+import { parseChangelogEntries } from "./parseChangelogEntries.js";
 
 const VALID_HEADER = [
   "key: 2026-12-06-wiederholbare-tasks",

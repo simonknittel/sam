@@ -68,6 +68,7 @@ allowBuilds:
   # runs as a workspace project lifecycle.
   "@sam-monorepo/api-contract@file:packages/api-contract": false
   "@sam-monorepo/application@file:packages/application": false
+  "@sam-monorepo/changelog@file:packages/changelog": false
   "@sam-monorepo/domain@file:packages/domain": false
   "@sam-monorepo/infrastructure@file:packages/infrastructure": false
   "@sam-monorepo/mcp@file:packages/mcp": false

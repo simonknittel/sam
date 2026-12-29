@@ -8,6 +8,10 @@ export {
   type LiveChangelogOptions,
 } from "./changelog/createLiveChangelog.js";
 export {
+  toChangelogEntrySources,
+  toTrackedChangelogEntries,
+} from "./changelog/mapChangelogEntries.js";
+export {
   createCollabClient,
   type CollabClientOptions,
 } from "./collab/createCollabClient.js";

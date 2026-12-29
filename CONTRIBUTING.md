@@ -12,7 +12,7 @@ Run the unit tests and the integration tests of one package from `pnpm-monorepo`
 pnpm --filter @sam-monorepo/<package> run test
 ```
 
-These packages have tests: `api`, `api-contract`, `app`, `application`, `domain`, `infrastructure`, `lambda`, `mcp`, `relay`, `remote-control-program-runtime` and `wiki-editor`. The integration tests of `api`, `application` and `relay` start a database container, thus Docker must run.
+These packages have tests: `api`, `api-contract`, `app`, `application`, `changelog`, `domain`, `infrastructure`, `lambda`, `mcp`, `relay`, `remote-control-program-runtime` and `wiki-editor`. The integration tests of `api`, `application` and `relay` start a database container, thus Docker must run.
 
 Do not set `VITEST_MAX_WORKERS` for `api`, `application` and `relay`. The files of their integration tests share one database and must run one after the other. The variable overrides `fileParallelism: false`, and then many tests fail with foreign key errors and write conflicts.
 
