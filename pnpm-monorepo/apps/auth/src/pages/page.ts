@@ -20,6 +20,7 @@ form{display:flex;flex-direction:column;gap:1rem}
 label{display:flex;flex-direction:column;gap:.25rem}
 input{width:100%;padding:.5rem .75rem;border:1px solid #525252;border-radius:.25rem;background:#171717;color:inherit;font:inherit}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+.reversed{flex-direction:row-reverse;justify-content:flex-start}
 .button{padding:.5rem 1.25rem;border:1px solid #b92222;border-radius:.25rem;background:#b92222;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .button:hover{background:#d13333}
 .button:active{background:#8f1a1a}

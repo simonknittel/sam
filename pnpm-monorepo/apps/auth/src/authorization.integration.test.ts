@@ -61,6 +61,8 @@ test("an MCP client gets tokens for the API service, and the user gave it a name
 
   expect(consent.text).toContain("Claude Code");
   expect(consent.text).toContain("claude.ai");
+  // The Enter key in the name field uses the first button
+  expect(/value="(allow|deny)"/.exec(consent.text)?.[1]).toBe("allow");
   // Else the browser stops the redirect after the form
   expect(consent.headers.get("content-security-policy")).toContain(
     "form-action 'self' http://localhost:53682;",

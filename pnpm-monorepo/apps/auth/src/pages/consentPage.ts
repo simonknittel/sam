@@ -60,6 +60,15 @@ const renderResource = (resource: OAuthResource, clientName: string) => {
   }
 };
 
+/** The first button of the form, because the Enter key in the name field uses it */
+const ALLOW_BUTTON = html`<button
+  class="button"
+  name="decision"
+  value="${ConsentDecision.Allow}"
+>
+  Erlauben
+</button>`;
+
 export const renderConsentPage = ({
   action,
   resource,
@@ -83,20 +92,14 @@ export const renderConsentPage = ({
           Du bist als ${userName} angemeldet und wirst danach zu
           ${getRedirectTarget(redirectUri)} weitergeleitet.
         </p>
-        <div class="actions">
+        <div class="actions reversed">
+          ${ALLOW_BUTTON}
           <button
             class="button secondary"
             name="decision"
             value="${ConsentDecision.Deny}"
           >
             Ablehnen
-          </button>
-          <button
-            class="button"
-            name="decision"
-            value="${ConsentDecision.Allow}"
-          >
-            Erlauben
           </button>
         </div>
       </form>`,
