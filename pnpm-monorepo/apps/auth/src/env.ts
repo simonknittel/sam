@@ -48,7 +48,7 @@ const schema = z.object({
   UNLEASH_SERVER_API_URL: z.optional(z.url()),
   UNLEASH_SERVER_API_TOKEN: z.optional(z.string().min(1)),
   /** The tests give each worker its own app name */
-  UNLEASH_APP_NAME: z.string().min(1).default("sam"),
+  UNLEASH_APP_NAME: z.string().min(1).default("sam-auth"),
   UNLEASH_REVALIDATE_SECONDS: z.coerce.number().positive().default(30),
   /** Without the endpoint, the service exports no traces */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.optional(z.url()),

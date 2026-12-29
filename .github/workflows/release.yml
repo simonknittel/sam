@@ -124,6 +124,10 @@ jobs:
           context: pnpm-monorepo
           file: pnpm-monorepo/apps/${{ matrix.host }}/Dockerfile
           push: true
+          # Only the API service uses them: they are the version of the MCP server
+          build-args: |
+            RELEASE_NUMBER=${{ needs.create_release.outputs.number }}
+            COMMIT_SHA=${{ needs.create_release.outputs.sha }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/sam-${{ matrix.host }}:latest
             ghcr.io/${{ github.repository_owner }}/sam-${{ matrix.host }}:${{ needs.create_release.outputs.sha }}

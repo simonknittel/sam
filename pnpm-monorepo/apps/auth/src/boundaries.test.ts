@@ -25,6 +25,7 @@ const IMPORT_SPECIFIER =
 
 /** The packages of the monorepo that the `package.json` of the service may list */
 const ALLOWED_PACKAGES = [
+  "@sam-monorepo/api-contract",
   "@sam-monorepo/application",
   "@sam-monorepo/database",
   "@sam-monorepo/domain",

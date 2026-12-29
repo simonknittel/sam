@@ -1,8 +1,8 @@
+import { grantCustomNameSchema } from "@sam-monorepo/api-contract";
 import {
   createGrant,
   DiscordSignInOutcome,
   getOAuthResourceOfClient,
-  grantCustomNameSchema,
   loadOAuthAccess,
   OAuthResource,
   recordDiscordSignIn,

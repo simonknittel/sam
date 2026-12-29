@@ -18,6 +18,7 @@
     "@opentelemetry/sdk-node": "0.223.2",
     "@opentelemetry/sdk-trace": "2.12.1",
     "@prisma/instrumentation": "7.10.1",
+    "@sam-monorepo/api-contract": "workspace:*",
     "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
