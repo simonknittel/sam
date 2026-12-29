@@ -7,12 +7,9 @@ import {
   type StateFieldScalar,
   type StateValue,
 } from "@sam-monorepo/domain";
-import type { ApplicationContext } from "../../context.js";
 import type { StateObservation } from "./deriveStateValues.js";
 import type { FrameTime } from "./runtimeClock.js";
 import type { RuntimeOwner } from "./stateUploadMemory.js";
-
-type DatabaseClient = ApplicationContext["prisma"];
 
 /** The context of all values of one upload (principle 13) */
 export interface StateValueContext {
@@ -72,8 +69,8 @@ export const createCurrentState = (
 });
 
 /** The value replaces the current state of the runtime */
-export const createCurrentStateWrite = (
-  prisma: DatabaseClient,
+export const writeCurrentState = (
+  transaction: Prisma.TransactionClient,
   { ownerId, runtimeId }: RuntimeOwner,
   connectorId: ConnectorId,
   valueContext: StateValueContext,
@@ -94,7 +91,7 @@ export const createCurrentStateWrite = (
     receivedAt,
   };
 
-  return prisma.remoteControlProgramCurrentState.upsert({
+  return transaction.remoteControlProgramCurrentState.upsert({
     where: { ownerId_capabilityId_connectorId_runtimeId: key },
     create: { ...key, ...row },
     update: row,

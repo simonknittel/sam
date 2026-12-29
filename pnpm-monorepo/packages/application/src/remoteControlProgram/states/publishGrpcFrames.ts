@@ -44,10 +44,10 @@ import {
   type StateUploadMemory,
 } from "./stateUploadMemory.js";
 import {
-  createCurrentStateWrite,
   createFieldHistoryRows,
   getNewestValues,
   isStaleValue,
+  writeCurrentState,
   type ObservedStateValue,
   type StateValueContext,
 } from "./stateUploadWrites.js";
@@ -58,6 +58,9 @@ import {
  * gives approximately 200 rows, each other frame of the game some rows.
  */
 const MAXIMUM_HISTORY_ROWS_PER_UPLOAD = 10_000;
+
+/** One write of the transaction of an upload */
+type UploadWrite = (transaction: Prisma.TransactionClient) => Promise<unknown>;
 
 export const publishGrpcFramesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
@@ -219,7 +222,6 @@ const recordChanges = async (
 
 /** The period of the observations, and the rows of the history of the fields */
 const recordObservations = async (
-  { prisma }: ApplicationContext,
   runtime: RuntimeOwner,
   valueContext: StateValueContext,
   upload: GrpcFrameUpload,
@@ -265,74 +267,95 @@ const recordObservations = async (
 
   const periodId = openPeriod?.id ?? randomUUID();
   const endedAt = lastObservation.observedAt;
-  const periodWrite = openPeriod
-    ? prisma.remoteControlProgramObservationPeriod.updateMany({
-        where: { id: periodId },
-        data: { endedAt },
-      })
-    : prisma.remoteControlProgramObservationPeriod.createMany({
-        data: {
-          id: periodId,
-          ...runtime,
-          ...valueContext,
-          connectorId: ConnectorId.Grpc,
-          startedAt: hasTooManyChanges ? endedAt : firstObservation.observedAt,
-          endedAt,
-        },
-      });
+  const writePeriod: UploadWrite = (transaction) =>
+    openPeriod
+      ? transaction.remoteControlProgramObservationPeriod.updateMany({
+          where: { id: periodId },
+          data: { endedAt },
+        })
+      : transaction.remoteControlProgramObservationPeriod.createMany({
+          data: {
+            id: periodId,
+            ...runtime,
+            ...valueContext,
+            connectorId: ConnectorId.Grpc,
+            startedAt: hasTooManyChanges
+              ? endedAt
+              : firstObservation.observedAt,
+            endedAt,
+          },
+        });
+  const historyRows = createFieldHistoryRows(
+    runtime.ownerId,
+    periodId,
+    changes,
+  );
+  const writeHistory: UploadWrite = (transaction) =>
+    transaction.remoteControlProgramFieldHistory.createMany({
+      data: historyRows,
+    });
 
   return {
     period: { id: periodId, contextKey, recorder },
     changes,
     hasTooManyChanges,
-    writes: [
-      periodWrite,
-      ...(changes.length > 0
-        ? [
-            prisma.remoteControlProgramFieldHistory.createMany({
-              data: createFieldHistoryRows(runtime.ownerId, periodId, changes),
-            }),
-          ]
-        : []),
-    ],
+    writes:
+      historyRows.length > 0 ? [writePeriod, writeHistory] : [writePeriod],
   };
 };
 
 const createFrameBlockWrites = async (
-  { prisma }: ApplicationContext,
   runtime: RuntimeOwner,
   { content }: GrpcFrameBlockMessage,
   { stream, frames }: GrpcFrameUpload,
   receivedAt: Date,
-) => {
+): Promise<UploadWrite[]> => {
   const startedAt = frames[0]?.observedAt;
   const endedAt = frames.at(-1)?.observedAt;
   if (!startedAt || !endedAt) return [];
 
+  const block = await createGrpcFrameBlock(
+    frames.map(({ bytes, observedAt }) => ({
+      offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
+      bytes,
+    })),
+  );
   return [
-    prisma.remoteControlProgramFrameBlock.createMany({
-      data: {
-        ...runtime,
-        connectorVersion: content.connector_version,
-        gameEnvironment: content.game_environment,
-        gameBuild: content.game_build,
-        gameVersion: content.game_version,
-        streamId: stream.id,
-        firstSequence: stream.firstSequence,
-        frameCount: frames.length,
-        startedAt,
-        endedAt,
-        receivedAt,
-        block: await createGrpcFrameBlock(
-          frames.map(({ bytes, observedAt }) => ({
-            offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
-            bytes,
-          })),
-        ),
-      },
-    }),
+    (transaction) =>
+      transaction.remoteControlProgramFrameBlock.createMany({
+        data: {
+          ...runtime,
+          connectorVersion: content.connector_version,
+          gameEnvironment: content.game_environment,
+          gameBuild: content.game_build,
+          gameVersion: content.game_version,
+          streamId: stream.id,
+          firstSequence: stream.firstSequence,
+          frameCount: frames.length,
+          startedAt,
+          endedAt,
+          receivedAt,
+          block,
+        },
+      }),
   ];
 };
+
+/**
+ * An interactive transaction, not `$transaction([...])`: Prisma keeps the
+ * query plan of each batch with a different shape in its cache, also when the
+ * batch has a `createMany`. The number of the history rows is different for
+ * almost each upload, thus each upload would add a plan with all its rows
+ * (some hundred KB), and the cache has a limit of 1,000 plans. Prisma does not
+ * keep the plan of a `createMany` outside of a batch.
+ */
+const runUploadWrites = (
+  { prisma }: ApplicationContext,
+  writes: readonly UploadWrite[],
+) =>
+  prisma.$transaction(async (transaction) => {
+    for (const write of writes) await write(transaction);
+  });
 
 /**
  * Stores the frames of one message of a runtime of the actor (the owner):
@@ -451,8 +474,12 @@ export const publishGrpcFrames = (
           },
         );
 
-      const writes: Prisma.PrismaPromise<unknown>[] =
-        await createFrameBlockWrites(context, runtime, message, upload, now);
+      const writes = await createFrameBlockWrites(
+        runtime,
+        message,
+        upload,
+        now,
+      );
       const valueContext: StateValueContext | null = mapping && {
         connectorVersion: content.connector_version,
         mappingVersion: mapping.version,
@@ -466,7 +493,6 @@ export const publishGrpcFrames = (
 
       if (valueContext) {
         const { hasTooManyChanges, ...recorded } = await recordObservations(
-          context,
           runtime,
           valueContext,
           upload,
@@ -488,9 +514,9 @@ export const publishGrpcFrames = (
           }
 
           newestValues.push(value);
-          writes.push(
-            createCurrentStateWrite(
-              context.prisma,
+          writes.push((transaction) =>
+            writeCurrentState(
+              transaction,
               runtime,
               ConnectorId.Grpc,
               valueContext,
@@ -503,7 +529,7 @@ export const publishGrpcFrames = (
 
       if (writes.length > 0)
         try {
-          await context.prisma.$transaction(writes);
+          await runUploadWrites(context, writes);
         } catch (error) {
           memory.setAfterFailedWrite(runtime, previous, now);
           throw error;
