@@ -13,8 +13,9 @@ The team of the app gives us:
 
 ## Requests
 
-- SAM uses only `GET` with the filter `externalId eq "…"`, `POST` and `PUT`, for `/Users` and `/Groups`. It uses no `PATCH`, no `DELETE` and no discovery endpoints.
-- SAM compares what the app must have with what the app confirmed the last time, and sends the difference. Thus an app that was offline gets the current state later, and can get a request more than one time.
+- SAM uses only `GET`, `POST` and `PUT`, for `/Users` and `/Groups`. It uses no filter, no `PATCH`, no `DELETE` and no discovery endpoints.
+- SAM reads the users and the groups of the app in pages, compares them with what the app must have, and sends the difference. It does this soon after a change in SAM, and also at a fixed interval. Thus SAM also corrects the state after an outage, after a restored backup or after a change by hand.
+- SAM ignores the users and the groups without an `externalId`.
 - SAM sends one request at a time, first the users and then the groups. It waits 10 seconds for an answer.
 
 ## Users
