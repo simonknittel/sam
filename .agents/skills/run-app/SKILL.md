@@ -254,10 +254,17 @@ a request without the app, send the credential from
 `pnpm-monorepo/apps/api/.env` as `x-service-credential` and the session token
 as a bearer token.
 
+## Login service
+
+The script also starts `apps/auth` (port 5240 plus the slot) and its fake
+Discord (port 5250 plus the slot) from the source. It makes a signing key and
+keeps it in `pnpm-monorepo/apps/auth/.env`. An OAuth client signs in through
+the page of the fake Discord, which lists the admins of the local database.
+
 ## Shutdown
 
-Kill the dev server and the API service that you started; `up.sh` prints
-their log paths.
+Kill the dev server, the API service, the login service and the fake Discord
+that you started; `up.sh` prints their log paths.
 
 **Worktree stack that you keep:** `docker compose stop` — this keeps the
 seeded database for the next time.

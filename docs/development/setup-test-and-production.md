@@ -272,3 +272,25 @@ The app needs the API service for some modules, for example the penalty points.
    - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the traces.
 4. Make sure that `/health` answers.
 5. Set `API_URL` (for example `http://sam-api:5230`) and the same `API_SERVICE_CREDENTIAL` for the app. The app does not start without them.
+
+## 13. Set up the login service
+
+The AI agents and the desktop companion sign in through the [login service](../architecture/login-service.md).
+
+1. Run the image `ghcr.io/simonknittel/sam-auth`, like the image of the API service. The container listens on port 5240.
+2. Give the service and the public paths of the API service their own host names with TLS. The address of the login service is permanent, because each client stores it. The proxy limits the requests of each IP address, because the services have no limit of their own.
+3. The proxy passes only these paths of the API service: `/mcp`, `/remote-control-program/`, `/ai-agents/` and `/.well-known/`. The other paths are only for the private network.
+4. Add `<address of the login service>/login/discord/callback` to the OAuth2 redirects of the Discord application of the app.
+5. Set the environment variables of the container. [env.ts](../../pnpm-monorepo/apps/auth/src/env.ts) describes each variable and its default. In production:
+   - `DATABASE_URL`, `APP_BASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` and the `UNLEASH_*` variables: the values of the app.
+   - `AUTH_PUBLIC_URL` and `API_PUBLIC_URL`: the public addresses of the two services. The app and the API service need the same two values.
+   - `AUTH_SIGNING_KEYS`: a private key that you make with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl base64 -A`. Each environment must have its own key.
+   - `AUTH_COOKIE_KEYS`: a secret that you make with `openssl rand -hex 32`.
+   - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the traces.
+6. Make sure that `/health` and `/.well-known/oauth-authorization-server` answer.
+
+To replace the signing key without an interruption:
+
+1. Add the new key at the end of `AUTH_SIGNING_KEYS`, separated with a comma, and restart the service.
+2. After 10 minutes, when the API service knows the new key, put the new key first, and restart the service.
+3. After 1 hour, when the last token of the old key expired, remove the old key.

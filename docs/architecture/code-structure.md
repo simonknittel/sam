@@ -12,8 +12,9 @@ A host is a deployable program. It owns its runtime, its configuration and its e
 
 | Host | Runtime | Role |
 | - | - | - |
-| `apps/app` | Next.js container | The web app: pages, server actions, tRPC, route handlers, the login (next-auth), the OAuth authorization server and the MCP endpoint |
+| `apps/app` | Next.js container | The web app: pages, server actions, tRPC, route handlers and the login (next-auth) |
 | `apps/api` | Node.js container | The API service (Fastify). It runs the use cases of the modules that moved out of the Next.js app (see [Inside the API service](#inside-the-api-service)). |
+| `apps/auth` | Node.js container | The [login service](./login-service.md) (Fastify and `oidc-provider`): the OAuth authorization server of the MCP clients and the desktop companion |
 | `apps/lambda` | AWS Lambda | The scheduled jobs and the delivery of the notifications and emails (see [Lambda functions](./systems.md#lambda-functions)) |
 | `apps/collab` | Node.js container | The realtime backend of the wiki (Hocuspocus) |
 | `apps/relay` | Node.js container | The relay service of the [Remote Control Program](./remote-control-program/README.md#relay) |
