@@ -16,6 +16,10 @@ import {
   waitForHttpOk,
 } from "../setup/processes";
 import {
+  apiEnvironment,
+  apiImageTag,
+  apiPort,
+  apiServiceCredential,
   appCacheDirectory,
   appDummyEnvironment,
   appImageTag,
@@ -279,6 +283,13 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       const discordMock = await startDiscordMock();
       const appName = unleashAppName(workerInfo.workerIndex);
 
+      const apiContainer = await new GenericContainer(apiImageTag)
+        .withNetworkMode(state.networkName)
+        .withEnvironment(apiEnvironment({ databaseName, appBaseUrl: baseURL }))
+        .withExposedPorts(apiPort)
+        .withWaitStrategy(Wait.forHttp("/health", apiPort))
+        .start();
+
       const relayContainer = await new GenericContainer(relayImageTag)
         .withNetworkMode(state.networkName)
         .withEnvironment(
@@ -304,6 +315,11 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         DATABASE_URL: workerDatabaseUrl,
         APP_BASE_URL: baseURL,
         NEXTAUTH_URL: baseURL,
+        API_URL: internalUrl(
+          InternalHost.Api,
+          apiContainer.getMappedPort(apiPort),
+        ),
+        API_SERVICE_CREDENTIAL: apiServiceCredential,
         COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
         COLLAB_INTERNAL_URL: internalUrl(
           InternalHost.Collab,
@@ -344,6 +360,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       } finally {
         await stopProcess(appProcess);
         await removeContainer(appContainerName);
+        await apiContainer.stop();
         await relayContainer.stop();
         await collabContainer.stop();
         await discordMock.close();

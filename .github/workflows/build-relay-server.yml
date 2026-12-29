@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - pnpm-monorepo/apps/relay/**
+      - pnpm-monorepo/packages/api-contract/**
       - pnpm-monorepo/packages/application/**
       - pnpm-monorepo/packages/database/**
       - pnpm-monorepo/packages/domain/**

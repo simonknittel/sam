@@ -16,6 +16,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 # The workspace packages of the relay service and their workspace
 # dependencies (application uses wiki-editor)
 COPY apps/relay/package.json apps/relay/
+COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/application/package.json packages/application/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
@@ -24,6 +25,7 @@ COPY packages/wiki-editor/package.json packages/wiki-editor/
 RUN pnpm install --frozen-lockfile --filter "@sam-monorepo/relay..." --ignore-scripts
 
 COPY tsconfig.base.json ./
+COPY packages/api-contract packages/api-contract
 COPY packages/application packages/application
 COPY packages/database packages/database
 COPY packages/domain packages/domain

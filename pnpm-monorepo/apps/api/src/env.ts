@@ -1,7 +1,7 @@
 import * as z from "zod";
 
-/** The length of a secret of 32 random bytes as hexadecimal text */
-const MINIMUM_CREDENTIAL_LENGTH = 64;
+/** The same minimum as in the app */
+const MINIMUM_CREDENTIAL_LENGTH = 32;
 
 const schema = z.object({
   NODE_ENV: z

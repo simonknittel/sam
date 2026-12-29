@@ -51,7 +51,7 @@ or sport = :$((6001 + candidate)) or sport = :$((9601 + candidate)) \
 or sport = :$((5210 + candidate)) or sport = :$((9000 + candidate)) \
 or sport = :$((4242 + candidate)) or sport = :$((4318 + candidate)) \
 or sport = :$((3100 + candidate)) or sport = :$((5220 + candidate)) \
-or sport = :$((7700 + candidate)) )"
+or sport = :$((7700 + candidate)) or sport = :$((5230 + candidate)) )"
       if [ -z "$(ss -ltn "$ports" | tail -n +2)" ]; then SLOT=$candidate; break; fi
     done
   fi
@@ -69,6 +69,7 @@ OTEL_COLLECTOR_PORT=$((4318 + SLOT))
 GRAFANA_PORT=$((3100 + SLOT))
 RELAY_PORT=$((5220 + SLOT))
 MEILISEARCH_PORT=$((7700 + SLOT))
+API_PORT=$((5230 + SLOT))
 echo "==> slot $SLOT (app :$APP_PORT, psql :$PSQL_PORT)"
 
 # ------------------------------------------------------------------- config
@@ -125,6 +126,7 @@ EOF
     -e "s|^(PUSHER_CHANNELS_PORT=\")[0-9]+|\1$SOKETI_PORT|" \
     -e "s|^(STATISTICS_GRAFANA_URL=.*127\.0\.0\.1:)[0-9]+|\1$GRAFANA_PORT|" \
     -e "s|^(RELAY_URL=.*localhost:)[0-9]+|\1$RELAY_PORT|" \
+    -e "s|^(API_URL=.*localhost:)[0-9]+|\1$API_PORT|" \
     -e "s|^(MEILISEARCH_URL=.*127\.0\.0\.1:)[0-9]+|\1$MEILISEARCH_PORT|" \
     "$APP_ENV")"
   printf '%s\n' "$PATCHED" | write_fresh "$APP_ENV"
@@ -154,6 +156,11 @@ fi
 # The relay service of the Remote Control Program. The same append as above.
 if [ -f "$APP_ENV" ] && ! grep -q '^RELAY_URL=' "$APP_ENV"; then
   printf '\nRELAY_URL="ws://localhost:%s"\n' "$RELAY_PORT" >> "$APP_ENV"
+fi
+
+# The API service. The same append as above.
+if [ -f "$APP_ENV" ] && ! grep -q '^API_URL=' "$APP_ENV"; then
+  printf '\nAPI_URL="http://localhost:%s"\nAPI_SERVICE_CREDENTIAL="insecure-dev-api-service-credential"\n' "$API_PORT" >> "$APP_ENV"
 fi
 
 # The search index. The same append as above. The hits by meaning are off,
@@ -324,24 +331,59 @@ if [ "$RELAY_STATUS" != "200" ]; then
   echo "WARNING: the relay service does not answer on :$RELAY_PORT/health; log: $RELAY_LOG" >&2
 fi
 
-# --------------------------------------------------------------- dev server
+# ------------------------------------------------------------- port owners
 
-# A server already on the slot's port is only ours if it runs from this
-# checkout — anything else would hand the user a different branch's app. Next
-# must not fall through to another port either, since NEXTAUTH_URL is pinned.
-LISTENER="$(ss -ltnp "( sport = :$APP_PORT )" 2>/dev/null | tail -n +2)"
-if [ -n "$LISTENER" ]; then
-  LISTENER_PID="$(printf '%s' "$LISTENER" | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 || true)"
-  LISTENER_CWD=""
-  [ -n "$LISTENER_PID" ] && LISTENER_CWD="$(readlink -f "/proc/$LISTENER_PID/cwd" 2>/dev/null || true)"
-  case "$LISTENER_CWD" in
-    "$CHECKOUT" | "$CHECKOUT"/*)
-      echo "==> dev server already running" ;;
+# A server already on a port of the slot is only ours if it runs from this
+# checkout — anything else would hand the user a different branch's code.
+# Succeeds for a server of this checkout, fails for a free port, and stops the
+# script for a different process.
+runs_from_checkout() {
+  local port="$1" listener listener_pid listener_cwd=""
+  listener="$(ss -ltnp "( sport = :$port )" 2>/dev/null | tail -n +2)"
+  [ -n "$listener" ] || return 1
+  listener_pid="$(printf '%s' "$listener" | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 || true)"
+  [ -n "$listener_pid" ] && listener_cwd="$(readlink -f "/proc/$listener_pid/cwd" 2>/dev/null || true)"
+  case "$listener_cwd" in
+    "$CHECKOUT" | "$CHECKOUT"/*) return 0 ;;
     *)
-      echo "port $APP_PORT is held by ${LISTENER_CWD:-a process this script cannot identify}," >&2
+      echo "port $port is held by ${listener_cwd:-a process this script cannot identify}," >&2
       echo "not by this checkout. Stop it or pass --slot N." >&2
       exit 1 ;;
   esac
+}
+
+# ------------------------------------------------------------- API service
+
+# From the source with a restart on each change, not from its image. It loads
+# the build of the workspace packages, like the app.
+if runs_from_checkout "$API_PORT"; then
+  echo "==> API service already running"
+else
+  echo "==> starting the API service"
+  write_fresh "$CHECKOUT/pnpm-monorepo/apps/api/.env" <<EOF
+PORT="$API_PORT"
+DATABASE_URL="postgresql://postgres:admin@localhost:$PSQL_PORT/db"
+APP_BASE_URL="http://localhost:$APP_PORT"
+$(grep '^API_SERVICE_CREDENTIAL=' "$APP_ENV")
+EOF
+  API_LOG="$(mktemp /tmp/sam-api-XXXXXX.log)"
+  ( cd "$CHECKOUT/pnpm-monorepo/apps/api" \
+    && setsid --fork pnpm run dev >"$API_LOG" 2>&1 </dev/null )
+  API_STATUS=""
+  for _ in $(seq 1 30); do
+    API_STATUS=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$API_PORT/health" || true)
+    [ "$API_STATUS" = "200" ] && break
+    sleep 1
+  done
+  [ "$API_STATUS" = "200" ] || { echo "the API service failed to start; log: $API_LOG" >&2; tail -20 "$API_LOG" >&2; exit 1; }
+  echo "    log: $API_LOG"
+fi
+
+# --------------------------------------------------------------- dev server
+
+# Next must not fall through to another port, since NEXTAUTH_URL is pinned.
+if runs_from_checkout "$APP_PORT"; then
+  echo "==> dev server already running"
 else
   echo "==> starting the dev server"
   LOG="$(mktemp /tmp/sam-dev-XXXXXX.log)"

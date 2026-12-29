@@ -9,6 +9,7 @@ on:
       - pnpm-monorepo/.nvmrc
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/lambda/**
+      - pnpm-monorepo/apps/api/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
@@ -27,6 +28,7 @@ on:
       - pnpm-monorepo/.nvmrc
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/lambda/**
+      - pnpm-monorepo/apps/api/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
@@ -135,7 +137,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Install dependencies
-        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/lambda... --filter @sam-monorepo/relay...
+        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/api... --filter @sam-monorepo/lambda... --filter @sam-monorepo/relay...
         working-directory: pnpm-monorepo
         env:
           # See the lint job's install step
@@ -146,7 +148,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Test packages
-        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run test
+        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run test
         working-directory: pnpm-monorepo
 
       - name: Test Lambda functions
@@ -157,6 +159,10 @@ jobs:
       # like the tests of the application package
       - name: Test relay service
         run: pnpm --filter @sam-monorepo/relay run test
+        working-directory: pnpm-monorepo
+
+      - name: Test API service
+        run: pnpm --filter @sam-monorepo/api run test
         working-directory: pnpm-monorepo
 
       # The production server runs in UTC, thus a date rule that works only
@@ -189,7 +195,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Install dependencies
-        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/lambda... --filter @sam-monorepo/scripts... --filter @sam-monorepo/mcp... --filter @sam-monorepo/relay...
+        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/lambda... --filter @sam-monorepo/api... --filter @sam-monorepo/scripts... --filter @sam-monorepo/mcp... --filter @sam-monorepo/relay...
         working-directory: pnpm-monorepo
         env:
           # See the lint job's install step
@@ -200,7 +206,7 @@ jobs:
         working-directory: pnpm-monorepo
 
       - name: Typecheck packages
-        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run typecheck
+        run: pnpm --filter @sam-monorepo/domain --filter @sam-monorepo/wiki-editor --filter @sam-monorepo/api-contract --filter @sam-monorepo/application --filter @sam-monorepo/infrastructure --filter @sam-monorepo/mcp --filter @sam-monorepo/remote-control-program-runtime run typecheck
         working-directory: pnpm-monorepo
 
       - name: Typecheck scripts
@@ -213,4 +219,8 @@ jobs:
 
       - name: Typecheck relay service
         run: pnpm --filter @sam-monorepo/relay run typecheck
+        working-directory: pnpm-monorepo
+
+      - name: Typecheck API service
+        run: pnpm --filter @sam-monorepo/api run typecheck
         working-directory: pnpm-monorepo

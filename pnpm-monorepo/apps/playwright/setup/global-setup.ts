@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 import { GenericContainer, Network, Wait } from "testcontainers";
 import { runCommand } from "./processes";
 import {
+  apiImageTag,
   appImageTag,
   collabImageTag,
   meilisearchContainerPort,
@@ -196,18 +197,26 @@ const globalSetup = async () => {
   const builds: Promise<void>[] = [];
 
   if (skipBuild) {
-    for (const imageTag of [appImageTag, collabImageTag, relayImageTag])
+    for (const imageTag of [
+      apiImageTag,
+      appImageTag,
+      collabImageTag,
+      relayImageTag,
+    ])
       if (!(await imageExists(imageTag)))
         throw new Error(
           `PLAYWRIGHT_SKIP_BUILD=1 but the image ${imageTag} does not exist — run once without the flag`,
         );
     console.log("[stack] Skipping the image builds (PLAYWRIGHT_SKIP_BUILD=1)");
   } else {
-    console.log("[stack] Building the images of the app, collab and relay…");
+    console.log(
+      "[stack] Building the images of the app, API, collab and relay…",
+    );
     // The app image gets no settings of the stack, thus the tests fail when
     // the build fixes a setting that the app must read at its start
     builds.push(
       buildImage("app", appImageTag),
+      buildImage("api", apiImageTag),
       buildImage("collab", collabImageTag),
       buildImage("relay", relayImageTag),
     );

@@ -44,6 +44,9 @@ export const startTelemetry = ({
     // The use cases make their own spans (`withSpan`)
     instrumentHooks: false,
     instrumentHandler: false,
+    requestHook: (span, request) => {
+      span.updateName(`${request.method} ${request.routeOptions.url ?? ""}`);
+    },
   });
   const sdk = new NodeSDK({
     serviceName: environment.OTEL_SERVICE_NAME,

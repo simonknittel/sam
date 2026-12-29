@@ -1,7 +1,7 @@
 name: Playwright tests
 
 # The paths cover everything the test stack is built from: the images of the
-# app, collab and relay (built from the checkout), the workspace packages, and
+# app, API, collab and relay (built from the checkout), the workspace packages, and
 # the workspace plumbing. Lambda- or scripts-only changes don't run the suite.
 on:
   pull_request:
@@ -14,6 +14,7 @@ on:
       - pnpm-monorepo/package.json
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/collab/**
+      - pnpm-monorepo/apps/api/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/playwright/**
       - pnpm-monorepo/packages/**
@@ -30,6 +31,7 @@ on:
       - pnpm-monorepo/package.json
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/collab/**
+      - pnpm-monorepo/apps/api/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/playwright/**
       - pnpm-monorepo/packages/**
@@ -91,7 +93,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Spawns the whole stack itself: Postgres, Soketi, collab and relay
+      # Spawns the whole stack itself: Postgres, Soketi, API, collab and relay
       # containers via testcontainers (the runner's Docker daemon) plus an
       # app container per worker.
       - name: Run tests

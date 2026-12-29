@@ -18,6 +18,7 @@ RUN PNPM_VERSION="$(node --print "require('./package.json').packageManager.split
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 # The workspace packages of the app and their workspace dependencies
 COPY apps/app/package.json apps/app/
+COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/application/package.json packages/application/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
@@ -32,6 +33,7 @@ FROM base AS build
 RUN pnpm install $PNPM_INSTALL_OPTIONS
 
 COPY tsconfig.base.json ./
+COPY packages/api-contract packages/api-contract
 COPY packages/application packages/application
 COPY packages/database packages/database
 COPY packages/domain packages/domain

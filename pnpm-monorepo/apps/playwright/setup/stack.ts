@@ -31,13 +31,14 @@ export const postgresCommand = [
   "-c",
   "timescaledb.telemetry_level=off",
   /**
-   * Each worker has 4 connection pools with a maximum of 10 connections: the
-   * app, the relay service, the collab service and the fixtures. With many
+   * Each worker has 5 connection pools with a maximum of 10 connections: the
+   * app, the API service, the relay service, the collab service and the
+   * fixtures. With many
    * workers, the default of 100 is not sufficient: Postgres then refuses
    * connections, and tests fail at random.
    */
   "-c",
-  "max_connections=500",
+  "max_connections=600",
 ];
 
 /** The environment of the psql service of compose.yml (see there). */
@@ -142,6 +143,7 @@ export const meilisearchIndexPrefix = (workerIndex: number) =>
  * server, but with the ports of the local machine.
  */
 export enum InternalHost {
+  Api = "api",
   Soketi = "soketi",
   Collab = "collab",
   Relay = "relay",
@@ -220,6 +222,12 @@ export const soketiEnvironment = (soketiPort: number) =>
     PUSHER_CHANNELS_PORT: soketiPort.toString(),
     PUSHER_CHANNELS_INTERNAL_URL: internalUrl(InternalHost.Soketi, soketiPort),
   }) as const;
+
+export const apiImageTag = `sam-api-playwright:${checkoutId}`;
+export const apiPort = 5230;
+
+export const apiServiceCredential =
+  "playwright-insecure-api-service-credential";
 
 export const relayImageTag = `sam-relay-playwright:${checkoutId}`;
 export const relayPort = 5220;
@@ -331,6 +339,27 @@ const createJsonWebKeySetBase64 = (base64EncodedPrivateKeyPem: string) => {
 
   return Buffer.from(JSON.stringify(jsonWebKeySet)).toString("base64");
 };
+
+interface ApiEnvironmentOptions {
+  readonly databaseName: string;
+  /** The base URL of the app of the worker */
+  readonly appBaseUrl: string;
+}
+
+/**
+ * Environment of the API container of one worker (see apps/api/src/env.ts).
+ * It has no AWS variables, thus no test sends a notification event to
+ * production.
+ */
+export const apiEnvironment = ({
+  databaseName,
+  appBaseUrl,
+}: ApiEnvironmentOptions) =>
+  ({
+    DATABASE_URL: containerDatabaseUrl(databaseName),
+    APP_BASE_URL: appBaseUrl,
+    API_SERVICE_CREDENTIAL: apiServiceCredential,
+  }) as const;
 
 interface RelayEnvironmentOptions {
   readonly databaseName: string;
