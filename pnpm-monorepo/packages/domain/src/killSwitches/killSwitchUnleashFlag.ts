@@ -10,6 +10,8 @@
 export enum KillSwitchUnleashFlag {
   /** Stops the MCP endpoint, its OAuth endpoints and the consent page */
   DisableMcpServer = "DisableMcpServer",
+  /** Stops the use of the language model of the search. The exact hits stay. */
+  DisableSearchByMeaning = "DisableSearchByMeaning",
   /**
    * Stops the full Remote Control Program (see "Switches" of
    * `docs/architecture/remote-control-program/README.md`): the relay service

@@ -1,14 +1,12 @@
 import { UserRole } from "@sam-monorepo/database/client";
 import type { PermissionSet } from "@sam-monorepo/domain";
+import { createSigningKeyReader } from "@sam-monorepo/infrastructure";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import type { Session } from "next-auth";
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
 import { DEFAULT_EMBED_TOKEN_LIFETIME_IN_SECONDS } from "./constants";
-import {
-  createEmbedJsonWebKeySet,
-  createEmbedSigningKey,
-} from "./embedSigningKey";
+import { createEmbedJsonWebKeySet } from "./embedSigningKey";
 import type { EmbedAuthentication } from "./types";
 
 const ISSUER = "https://sam.example.com";
@@ -88,7 +86,7 @@ describe("resolve embed URL", () => {
       token!,
       createLocalJWKSet(
         createEmbedJsonWebKeySet(
-          await createEmbedSigningKey(base64EncodedPrivateKeyPem),
+          await createSigningKeyReader(base64EncodedPrivateKeyPem)(),
         ),
       ),
       {
@@ -136,7 +134,7 @@ describe("resolve embed URL", () => {
       searchParams.get("auth_token")!,
       createLocalJWKSet(
         createEmbedJsonWebKeySet(
-          await createEmbedSigningKey(base64EncodedPrivateKeyPem),
+          await createSigningKeyReader(base64EncodedPrivateKeyPem)(),
         ),
       ),
       {
@@ -207,7 +205,7 @@ describe("resolve embed URL", () => {
       new URL(resolvedUrl).searchParams.get("jwt")!,
       createLocalJWKSet(
         createEmbedJsonWebKeySet(
-          await createEmbedSigningKey(base64EncodedPrivateKeyPem),
+          await createSigningKeyReader(base64EncodedPrivateKeyPem)(),
         ),
       ),
       { issuer: ISSUER, audience: EMBED_AUTHENTICATION.audience },
