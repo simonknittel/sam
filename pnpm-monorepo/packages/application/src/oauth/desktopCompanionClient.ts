@@ -12,13 +12,13 @@ type ClientContext = Pick<ApplicationContext, "urls">;
 export const DESKTOP_COMPANION_CLIENT_NAME = "SAM Desktop Companion";
 
 /**
- * The client id of the desktop companion at the login of the app: the URL of
- * its Client ID Metadata Document
+ * The client id of the desktop companion at the OAuth login of the app: the URL
+ * of its Client ID Metadata Document
  */
 export const getDesktopCompanionClientId = ({ urls }: ClientContext) =>
   new URL(DESKTOP_COMPANION_CLIENT_ID_PATH, urls.baseUrl).href;
 
-/** At the login service and at the login of the app */
+/** At the login service and at the OAuth login of the app */
 export const getDesktopCompanionClientIds = (context: ClientContext) => [
   DESKTOP_COMPANION_CLIENT_ID,
   getDesktopCompanionClientId(context),
@@ -29,12 +29,7 @@ export const isDesktopCompanionClientId = (
   clientId: string,
 ) => getDesktopCompanionClientIds(context).includes(clientId);
 
-/**
- * The app serves the document on the client id. The authorization server
- * uses the same values without a fetch (decision 35 of the Remote Control
- * Program), thus the local stack works with `http://localhost` and without
- * `OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS`.
- */
+/** The app serves the document on the client id */
 export const getDesktopCompanionClientMetadataDocument = (
   context: ClientContext,
 ) =>

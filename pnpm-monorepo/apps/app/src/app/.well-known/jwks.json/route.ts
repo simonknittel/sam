@@ -11,7 +11,8 @@ import { getEmbedSigningKey } from "@/modules/embed-authentication/utils/getEmbe
 const CACHE_MAX_AGE_IN_SECONDS = 5 * 60;
 
 /**
- * The MCP access tokens use the same key as the embeds (see
+ * The external apps, the Grafana of the statistics and the relay service verify
+ * the tokens of the app with it (see
  * docs/architecture/embedded-app-authentication.md). Public by design: the key set holds
  * only public keys.
  */

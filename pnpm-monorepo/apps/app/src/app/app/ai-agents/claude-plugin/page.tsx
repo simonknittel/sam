@@ -1,12 +1,12 @@
-import { getApplicationContext } from "@/modules/application";
+import { getApplicationUrls } from "@/modules/application";
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { ClaudePluginTile } from "@/modules/mcp-settings/components/ClaudePluginTile";
 import { McpServerDisabledNote } from "@/modules/mcp-settings/components/McpServerDisabledNote";
-import {
-  getClaudeMarketplaceUrl,
-  getClaudePluginArchiveUrl,
-} from "@/modules/mcp-settings/utils/agentFileUrls";
 import { AppId } from "@sam-monorepo/domain";
+import {
+  CLAUDE_MARKETPLACE_PATH,
+  CLAUDE_PLUGIN_ARCHIVE_PATH,
+} from "@sam-monorepo/mcp";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -16,14 +16,16 @@ export const metadata: Metadata = {
 export default async function Page() {
   await authorizeAppPage(AppId.AiAgents, "/app/ai-agents/claude-plugin");
 
-  const { baseUrl } = getApplicationContext().urls;
+  const { mcpResourceUrl } = getApplicationUrls();
 
   return (
     <div className="flex flex-col gap-4">
       <McpServerDisabledNote />
       <ClaudePluginTile
-        marketplaceUrl={getClaudeMarketplaceUrl(baseUrl).href}
-        pluginArchiveUrl={getClaudePluginArchiveUrl(baseUrl).href}
+        marketplaceUrl={new URL(CLAUDE_MARKETPLACE_PATH, mcpResourceUrl).href}
+        pluginArchiveUrl={
+          new URL(CLAUDE_PLUGIN_ARCHIVE_PATH, mcpResourceUrl).href
+        }
       />
     </div>
   );

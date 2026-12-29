@@ -2,6 +2,7 @@ import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { requireSigningKey } from "./accessToken.js";
+import { requireAppLoginClient, requireAppLoginResource } from "./appLogin.js";
 import {
   MAX_OPAQUE_TOKEN_LENGTH,
   MAX_URL_LENGTH,
@@ -9,11 +10,7 @@ import {
 } from "./constants.js";
 import { OAuthTokenError, OAuthTokenErrorCode } from "./errors.js";
 import { createGrantActor, GRANT_ACTOR_SELECT } from "./grantActor.js";
-import {
-  canUseOAuthResource,
-  findOAuthResource,
-  getOAuthResourceOfClient,
-} from "./resources.js";
+import { canUseOAuthResource, OAuthResource } from "./resources.js";
 import { revokeGrant } from "./revokeGrant.js";
 import { hashOpaqueToken, verifyCodeVerifier } from "./secrets.js";
 import {
@@ -70,6 +67,9 @@ export const redeemAuthorizationCode = (
   input: z.infer<typeof redeemAuthorizationCodeInputSchema>,
 ): Promise<TokenResponse> =>
   withSpan(context, "redeemAuthorizationCode", async () => {
+    requireAppLoginClient(context, input.client_id);
+    requireAppLoginResource(context, input.resource);
+
     // Before the code is used up: without a key, the client can try again
     await requireSigningKey(context);
 
@@ -118,23 +118,16 @@ export const redeemAuthorizationCode = (
     if (!verifyCodeVerifier(input.code_verifier, code.codeChallenge))
       throw invalidGrant("The code_verifier does not match the code_challenge");
 
-    const oauthResource = getOAuthResourceOfClient(context, code.clientId);
-    if (
-      input.resource !== undefined &&
-      findOAuthResource(context, input.resource) !== oauthResource
-    )
-      throw new OAuthTokenError(
-        OAuthTokenErrorCode.InvalidTarget,
-        "The resource is not the resource of the grant",
-      );
-
     const { grant } = code;
     if (grant.revokedAt || grant.user.bannedAt)
       throw invalidGrant("The grant is revoked");
 
     // The user lost the clearance or the permission after the consent
     const actor = await createGrantActor(context, grant);
-    if (!actor.hasClearance() || !canUseOAuthResource(actor, oauthResource))
+    if (
+      !actor.hasClearance() ||
+      !canUseOAuthResource(actor, OAuthResource.RemoteControlProgram)
+    )
       throw invalidGrant("The user cannot use the resource");
 
     const refreshToken = createRefreshToken(context, grant.id);

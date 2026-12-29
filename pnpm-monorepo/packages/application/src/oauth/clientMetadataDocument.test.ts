@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import { createApplicationUrls } from "../context.js";
 import {
   createClientMetadataDocumentSchema,
-  getCacheLifetimeInSeconds,
   parseClientId,
 } from "./clientMetadataDocument.js";
 import { getDesktopCompanionClientMetadataDocument } from "./desktopCompanionClient.js";
@@ -29,7 +28,7 @@ describe("the client metadata document", () => {
     expect(result.data).not.toHaveProperty("unknown_field");
   });
 
-  test("accepts the document of the desktop companion, which the app knows without a fetch", () => {
+  test("accepts the document of the desktop companion, which the app serves", () => {
     const context = {
       urls: createApplicationUrls({
         baseUrl: "http://localhost:3000",
@@ -78,7 +77,7 @@ describe("the client metadata document", () => {
 
 describe("parseClientId", () => {
   test("accepts an https URL with a path", () => {
-    expect(parseClientId(CLIENT_ID, false)?.href).toBe(CLIENT_ID);
+    expect(parseClientId(CLIENT_ID)?.href).toBe(CLIENT_ID);
   });
 
   test("refuses URLs that are not a document URL", () => {
@@ -91,30 +90,6 @@ describe("parseClientId", () => {
       "http://claude.ai/metadata",
       "http://localhost:1234/metadata",
     ])
-      expect(parseClientId(clientId, false), clientId).toBeNull();
-  });
-
-  test("accepts http on a loopback host only with the test flag", () => {
-    expect(
-      parseClientId("http://127.0.0.1:1234/metadata", true),
-    ).not.toBeNull();
-    expect(parseClientId("http://example.com/metadata", true)).toBeNull();
-  });
-});
-
-describe("getCacheLifetimeInSeconds", () => {
-  test("keeps a document within the limits of the cache", () => {
-    for (const [cacheControl, expectedLifetime] of [
-      [undefined, 60 * 60],
-      ["public, max-age=600", 600],
-      ["max-age=0", 60],
-      ["max-age=31536000", 24 * 60 * 60],
-      ["no-store", 60],
-      ["public, no-cache, max-age=600", 60],
-      ['no-cache="Set-Cookie", max-age=600', 60],
-    ] as const)
-      expect(getCacheLifetimeInSeconds(cacheControl), cacheControl).toBe(
-        expectedLifetime,
-      );
+      expect(parseClientId(clientId), clientId).toBeNull();
   });
 });

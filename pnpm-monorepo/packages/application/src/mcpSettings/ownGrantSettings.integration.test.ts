@@ -8,10 +8,7 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import { NotFoundError } from "../errors.js";
-import {
-  saveHostCheckedSettingInputSchema,
-  saveSetting,
-} from "../settings/saveSetting.js";
+import { saveSetting } from "../settings/saveSetting.js";
 import { renameOwnGrant } from "./renameOwnGrant.js";
 
 let ownerId: string;
@@ -25,7 +22,7 @@ const createGrant = (userId: string, revokedAt: Date | null = null) =>
       clientName: "Client",
       redirectHost: "client.example.com",
       scope: "mcp",
-      resource: "https://sam.example.com/api/mcp",
+      resource: "https://sam-api.example.com/mcp",
       revokedAt,
     },
   });
@@ -54,15 +51,11 @@ test("a grant of a different user and a revoked grant do not exist for the user"
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      saveSetting(
-        context,
-        createOwnerActor(),
-        saveHostCheckedSettingInputSchema.parse({
-          key: getSettingFamilyKey(SettingFamily.McpTool, "delete_ship"),
-          value: false,
-          oauth_grant_id: grant.id,
-        }),
-      ),
+      saveSetting(context, createOwnerActor(), {
+        key: getSettingFamilyKey(SettingFamily.McpTool, "delete_ship"),
+        value: false,
+        oauth_grant_id: grant.id,
+      }),
     ).rejects.toBeInstanceOf(NotFoundError);
   }
 

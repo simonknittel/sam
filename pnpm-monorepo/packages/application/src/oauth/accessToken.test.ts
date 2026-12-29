@@ -65,7 +65,7 @@ describe("access tokens", () => {
       clientId: GRANT.clientId,
       scopes: ["mcp"],
     });
-    expect(verifiedToken.resource.href).toBe("https://sam.example.com/api/mcp");
+    expect(verifiedToken.resource.href).toBe("https://sam.example.com/mcp");
     expect(verifiedToken.expiresAt).toBeGreaterThan(Date.now() / 1000);
   });
 

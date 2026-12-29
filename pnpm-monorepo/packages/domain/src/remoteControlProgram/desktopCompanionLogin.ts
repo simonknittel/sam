@@ -33,7 +33,10 @@ export type DesktopCompanionConfiguration = z.output<
 export const AUTHORIZATION_SERVER_METADATA_PATH =
   "/.well-known/oauth-authorization-server";
 
-/** The resource (RFC 8707) and the audience of the access tokens */
+/**
+ * The resource (RFC 8707) and the audience of the access tokens at the OAuth
+ * login of the app
+ */
 export const REMOTE_CONTROL_PROGRAM_RESOURCE_PATH =
   "/api/remote-control-program";
 
@@ -57,8 +60,8 @@ export const REMOTE_CONTROL_PROGRAM_SCOPE = "remote_control_program";
 export const DESKTOP_COMPANION_CLIENT_ID = "sam-desktop-companion";
 
 /**
- * The client id of the desktop companion at the login of the app is the URL of
- * this path on the SAM address
+ * The client id of the desktop companion at the OAuth login of the app is the
+ * URL of this path on the SAM address
  */
 export const DESKTOP_COMPANION_CLIENT_ID_PATH = `${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}/desktop-companion/client-metadata.json`;
 

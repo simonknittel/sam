@@ -7,7 +7,7 @@ import {
   TabsProvider,
   useTabsContext,
 } from "@/modules/common/components/tabs/TabsContext";
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { LogFolderState } from "../../runtime/types";
 import { useBrowserRuntime } from "../../runtime/useBrowserRuntime";
@@ -25,12 +25,11 @@ import {
 } from "./SharingPopoverTab";
 import { SharingPopoverTabList } from "./SharingPopoverTabList";
 import { StartSection } from "./StartSection";
-import { useSharingPopoverQuery } from "./useSharingPopoverQuery";
+import {
+  useDesktopCompanionSignInsQuery,
+  useSharingPopoverQuery,
+} from "./useSharingPopoverQuery";
 import { SHARING_POPOVER_TITLE } from "./useSharingPopoverTrigger";
-
-type ReadError = NonNullable<
-  ReturnType<typeof useSharingPopoverQuery>["error"]
->;
 
 interface Props {
   /** For example the Log Analyzer asks for the log folder. Null: the trigger opened the popover. */
@@ -44,6 +43,7 @@ interface Props {
 export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
   const query = useSharingPopoverQuery();
   const { data } = query;
+  const signInsQuery = useDesktopCompanionSignInsQuery();
   const folderState = useBrowserRuntime()?.state.folder.state;
   const tabListRef = useRef<HTMLDivElement>(null);
   const runtimeTabListRef = useRef<HTMLDivElement>(null);
@@ -60,14 +60,6 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
     initialLocation.tab === SharingPopoverTab.Runtimes
       ? initialLocation.runtimeTab
       : SharingPopoverRuntimeTab.DesktopCompanion,
-  );
-
-  const serverState = (
-    <ServerState
-      isPending={query.isPending}
-      error={query.error}
-      onRetry={() => void query.refetch()}
-    />
   );
 
   return (
@@ -108,7 +100,11 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
       </TabPanel>
 
       <TabPanel id={SharingPopoverTab.Grants}>
-        {serverState}
+        <ServerState
+          isPending={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        />
 
         {data && (
           <SharedWithOthersSection
@@ -126,8 +122,17 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
           runtimeTab={runtimeTab}
           onRuntimeTabChange={setRuntimeTab}
           tabListRef={runtimeTabListRef}
-          serverState={serverState}
-          desktopCompanionSignIns={data?.desktopCompanionSignIns}
+          serverState={
+            <ServerState
+              isPending={query.isPending || signInsQuery.isPending}
+              error={query.error ?? signInsQuery.error}
+              onRetry={() => {
+                void query.refetch();
+                void signInsQuery.refetch();
+              }}
+            />
+          }
+          desktopCompanionSignIns={signInsQuery.data}
           canDownloadDesktopCompanion={data?.canDownloadDesktopCompanion}
         />
       </TabPanel>
@@ -179,7 +184,7 @@ const StartPanel = ({
 
 interface ServerStateProps {
   readonly isPending: boolean;
-  readonly error: ReadError | null;
+  readonly error: ComponentProps<typeof QueryErrorNote>["error"] | null;
   readonly onRetry: () => void;
 }
 

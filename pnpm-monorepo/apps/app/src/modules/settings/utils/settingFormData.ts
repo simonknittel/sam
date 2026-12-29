@@ -7,7 +7,6 @@ import {
 export enum SettingInputName {
   Key = "setting_key",
   Value = "setting_value",
-  OAuthGrantId = "oauth_grant_id",
   /**
    * A hidden input with the key of each switch of a form of switches. The
    * checkbox of the switch has the key as its name.
@@ -44,7 +43,6 @@ export const parseSettingFormData = (formData: FormData) => {
   return {
     key,
     value: resolved ? parseSettingValue(resolved, formData) : null,
-    oauth_grant_id: formData.get(SettingInputName.OAuthGrantId) || null,
   };
 };
 
@@ -57,5 +55,4 @@ export const parseSettingSwitchesFormData = (formData: FormData) => ({
     key,
     enabled: typeof key === "string" && formData.has(key),
   })),
-  oauth_grant_id: formData.get(SettingInputName.OAuthGrantId) || null,
 });

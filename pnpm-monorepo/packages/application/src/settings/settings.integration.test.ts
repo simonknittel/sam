@@ -15,11 +15,7 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { findSettings, findSettingsInputSchema } from "./findSettings.js";
-import {
-  saveHostCheckedSettingInputSchema,
-  saveSetting,
-  saveSettingInputSchema,
-} from "./saveSetting.js";
+import { saveSetting, saveSettingInputSchema } from "./saveSetting.js";
 import {
   saveSettingSwitches,
   saveSettingSwitchesInputSchema,
@@ -229,7 +225,7 @@ test("a setting of a connected AI client needs the owner of the grant and a host
       clientName: "Client",
       redirectHost: "client.example.com",
       scope: "mcp",
-      resource: "https://sam.example.com/api/mcp",
+      resource: "https://sam-api.example.com/mcp",
     },
   });
   const toolKey = getSettingFamilyKey(SettingFamily.McpTool, "delete_ship");
@@ -237,11 +233,11 @@ test("a setting of a connected AI client needs the owner of the grant and a host
     saveSetting(
       context,
       createTestActor({ userId, permissionStrings: ["mcp;use"] }),
-      saveHostCheckedSettingInputSchema.parse({
+      {
         key: toolKey,
         value: false,
         oauth_grant_id: oauthGrantId,
-      }),
+      },
     );
 
   // Only the host knows the catalog of the tools
@@ -266,15 +262,11 @@ test("a setting of a connected AI client needs the owner of the grant and a host
     ValidationError,
   );
   await expect(
-    saveSetting(
-      context,
-      createTestActor({ userId: owner.id }),
-      saveHostCheckedSettingInputSchema.parse({
-        key: toolKey,
-        value: false,
-        oauth_grant_id: grant.id,
-      }),
-    ),
+    saveSetting(context, createTestActor({ userId: owner.id }), {
+      key: toolKey,
+      value: false,
+      oauth_grant_id: grant.id,
+    }),
   ).rejects.toBeInstanceOf(ForbiddenError);
 
   expect(await switchOff(owner.id, grant.id)).toMatchObject({ changed: true });

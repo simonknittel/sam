@@ -38,7 +38,10 @@ export const McpServerTile = ({ className, mcpUrl }: Props) => {
               Wähle &bdquo;Add custom connector&ldquo; und gib einen Namen (zum
               Beispiel &bdquo;SAM&ldquo;) und die URL ein.
             </li>
-            <li>Wähle &bdquo;Connect&ldquo; und erlaube den Zugriff in SAM.</li>
+            <li>
+              Wähle &bdquo;Connect&ldquo;, melde dich mit Discord an und erlaube
+              den Zugriff.
+            </li>
           </ClientSteps>
 
           <ClientSteps title="Claude Code">
@@ -50,9 +53,11 @@ export const McpServerTile = ({ className, mcpUrl }: Props) => {
             </li>
             <li>
               Gib in Claude Code &bdquo;/mcp&ldquo; ein, wähle &bdquo;sam&ldquo;
-              und melde dich an.
+              und starte die Anmeldung.
             </li>
-            <li>Erlaube den Zugriff in SAM.</li>
+            <li>
+              Melde dich im Browser mit Discord an und erlaube den Zugriff.
+            </li>
           </ClientSteps>
 
           <ClientSteps title="ChatGPT">
@@ -66,7 +71,10 @@ export const McpServerTile = ({ className, mcpUrl }: Props) => {
               &bdquo;SAM&ldquo;) und die URL ein und wähle als Authentifizierung
               &bdquo;OAuth&ldquo;.
             </li>
-            <li>Wähle &bdquo;Create&ldquo; und erlaube den Zugriff in SAM.</li>
+            <li>
+              Wähle &bdquo;Create&ldquo;, melde dich mit Discord an und erlaube
+              den Zugriff.
+            </li>
           </ClientSteps>
 
           <ClientSteps title="Codex">
@@ -75,10 +83,12 @@ export const McpServerTile = ({ className, mcpUrl }: Props) => {
               <CopyableCode value={`codex mcp add sam --url ${mcpUrl}`} />
             </li>
             <li>
-              Melde dich mit diesem Befehl an:
+              Starte die Anmeldung mit diesem Befehl:
               <CopyableCode value="codex mcp login sam" />
             </li>
-            <li>Erlaube den Zugriff in SAM.</li>
+            <li>
+              Melde dich im Browser mit Discord an und erlaube den Zugriff.
+            </li>
           </ClientSteps>
         </div>
       </details>

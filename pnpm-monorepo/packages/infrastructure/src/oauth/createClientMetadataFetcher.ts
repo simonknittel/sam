@@ -2,14 +2,10 @@ import type {
   ClientMetadataDocumentResponse,
   ClientMetadataFetcher,
 } from "@sam-monorepo/application";
-import { request as httpRequest, type IncomingMessage } from "node:http";
-import { request as httpsRequest } from "node:https";
+import type { IncomingMessage } from "node:http";
+import { request } from "node:https";
 import { isIP } from "node:net";
-import {
-  createValidatingLookup,
-  isLoopbackAddress,
-  isPublicAddress,
-} from "./publicAddress.js";
+import { createValidatingLookup, isPublicAddress } from "./publicAddress.js";
 
 /** A client metadata document has a few short fields */
 const MAX_DOCUMENT_SIZE_IN_BYTES = 5 * 1024;
@@ -46,16 +42,10 @@ const readBody = (response: IncomingMessage) =>
 
 const fetchDocument = async (
   url: URL,
-  { allowLoopback }: { readonly allowLoopback: boolean },
 ): Promise<ClientMetadataDocumentResponse> => {
-  const isPermittedAddress = (address: string) =>
-    isPublicAddress(address) || (allowLoopback && isLoopbackAddress(address));
-
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(hostname) && !isPermittedAddress(hostname))
+  if (isIP(hostname) && !isPublicAddress(hostname))
     throw new Error(`The address ${hostname} is not permitted`);
-
-  const request = url.protocol === "https:" ? httpsRequest : httpRequest;
 
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     request(
@@ -63,7 +53,7 @@ const fetchDocument = async (
       {
         method: "GET",
         headers: { Accept: "application/json" },
-        lookup: createValidatingLookup(isPermittedAddress),
+        lookup: createValidatingLookup(isPublicAddress),
         // A pooled socket of the global agent could come from a request
         // without the validating lookup
         agent: false,
@@ -97,10 +87,9 @@ const fetchDocument = async (
 
 /**
  * Fetches the Client ID Metadata Documents without a Server-Side Request
- * Forgery: only public addresses (or the loopback interface, when
- * `allowLoopback` is set), no redirects, a timeout and a size limit.
- * `fetch()` cannot validate the address at connect time, thus the fetcher
- * uses `node:http` with a validating `lookup`.
+ * Forgery: only HTTPS, only public addresses, no redirects, a timeout and a
+ * size limit. `fetch()` cannot validate the address at connect time, thus the
+ * fetcher uses `node:https` with a validating `lookup`.
  */
 export const createClientMetadataFetcher = (): ClientMetadataFetcher => ({
   fetchDocument,

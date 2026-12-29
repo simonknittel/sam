@@ -1,7 +1,6 @@
 "use server";
 
 import { createAuthenticatedAction } from "@/modules/actions/utils/createAction";
-import { getApplicationContext } from "@/modules/application";
 import {
   AuthorizationErrorCode,
   AuthorizationRequestValidationKind,
@@ -9,35 +8,20 @@ import {
   validateAuthorizationRequest,
 } from "@sam-monorepo/application";
 import { redirect } from "next/navigation";
-import {
-  ConsentAvailability,
-  consentFormSchema,
-  getClientErrorMessage,
-  getConsentAvailability,
-  getConsentUnavailableMessage,
-} from "../utils/consent";
-import { getOAuthResourceOfClientParameter } from "../utils/isOAuthResourceTurnedOff";
+import { consentFormSchema, getClientErrorMessage } from "../utils/consent";
+import { getLoginContext } from "../utils/getLoginContext";
 
 /**
  * Validates the request again, thus a form with a different redirect URI cannot
- * make an open redirect. No check of the permission of the resource: a denial
- * gives no access.
+ * make an open redirect. No check of the permission or of the kill switch: a
+ * denial gives no access.
  */
 export const denyAuthorization = createAuthenticatedAction(
   "denyAuthorization",
   consentFormSchema,
   async (formData, _authentication, data) => {
-    const resource = getOAuthResourceOfClientParameter(data.client_id);
-    if (
-      (await getConsentAvailability(resource)) !== ConsentAvailability.Available
-    )
-      return {
-        error: getConsentUnavailableMessage(resource),
-        requestPayload: formData,
-      };
-
-    const context = getApplicationContext();
-    const validation = await validateAuthorizationRequest(context, data);
+    const context = getLoginContext();
+    const validation = validateAuthorizationRequest(context, data);
 
     switch (validation.kind) {
       case AuthorizationRequestValidationKind.Valid:

@@ -4,7 +4,6 @@ import {
   createClientMetadataDocumentSchema,
   parseClientId,
 } from "./clientMetadataDocument.js";
-import { isLoopbackHostname } from "./constants.js";
 import { isPermittedRedirectUri } from "./matchRedirectUri.js";
 
 export interface LoadedClientMetadataDocument {
@@ -29,16 +28,12 @@ export const loadClientMetadataDocument = (
   clientId: string,
 ): Promise<LoadedClientMetadataDocument> =>
   withSpan(context, "loadClientMetadataDocument", async () => {
-    const url = parseClientId(clientId, false);
+    const url = parseClientId(clientId);
     if (!url) throw new Error("The client id is not the URL of a document");
     if (!context.clientMetadata)
       throw new Error("The host cannot fetch client metadata documents");
 
-    const response = await context.clientMetadata.fetchDocument(url, {
-      allowLoopback:
-        context.allowInsecureLoopbackClientIds &&
-        isLoopbackHostname(url.hostname),
-    });
+    const response = await context.clientMetadata.fetchDocument(url);
 
     const result = createClientMetadataDocumentSchema(clientId).safeParse(
       JSON.parse(response.body),

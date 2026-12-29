@@ -8,8 +8,7 @@ import type { ReactNode } from "react";
 
 interface Props {
   readonly action: (formData: FormData) => Promise<ActionResponse>;
-  /** A list gives one field for each value */
-  readonly fields: Readonly<Record<string, string | readonly string[]>>;
+  readonly fields: Readonly<Record<string, string>>;
   readonly variant?: Button2Variant;
   readonly icon: ReactNode;
   readonly children: ReactNode;
@@ -26,16 +25,9 @@ export const ConsentDecisionForm = ({
 
   return (
     <form action={formAction}>
-      {Object.entries(fields).flatMap(([name, value]) =>
-        (typeof value === "string" ? [value] : value).map((item) => (
-          <input
-            key={`${name}=${item}`}
-            type="hidden"
-            name={name}
-            value={item}
-          />
-        )),
-      )}
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
 
       <SubmitButton variant={variant} icon={icon}>
         {children}

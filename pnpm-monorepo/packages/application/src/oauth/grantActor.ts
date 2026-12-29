@@ -26,8 +26,8 @@ type GrantWithActorFields = Prisma.OAuthGrantGetPayload<{
  * The requests with an access token and the token endpoint use the same
  * actor. The permissions are the own roles of the user, like in the session
  * of the app. Admin mode applies when a grant of the MCP server has it and
- * the user is an admin. The desktop companion never has admin mode (see
- * `toOAuthResourceActor()`).
+ * the user is an admin. The desktop companion never has admin mode (decision
+ * 35 of the Remote Control Program).
  */
 export const createGrantActor = async (
   context: ApplicationContext,

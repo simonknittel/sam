@@ -17,7 +17,6 @@ import {
 import { prisma } from "@sam-monorepo/database";
 import { DEFAULT_SEARCH_INDEX_PREFIX } from "@sam-monorepo/domain";
 import {
-  createClientMetadataFetcher,
   createCollabClient,
   createConfiguredS3Storage,
   createDiscordGateway,
@@ -38,6 +37,10 @@ export const getApplicationUrls = (): ApplicationContext["urls"] =>
   createApplicationUrls({
     baseUrl: env.APP_BASE_URL,
     publicUploadBaseUrl: getBrowserSettings().publicUploadBaseUrl,
+    services: {
+      apiBaseUrl: env.API_PUBLIC_URL,
+      authBaseUrl: env.AUTH_PUBLIC_URL,
+    },
   });
 
 // The emitter has its own span, thus the two ports need no span of their own
@@ -116,9 +119,8 @@ const createApplicationContext = (): ApplicationContext => ({
   // The embed tokens, the access tokens, the connection tokens of the Remote
   // Control Program and the requests to the relay service use the same key
   signingKey: getEmbedSigningKey,
-  clientMetadata: createClientMetadataFetcher(),
-  allowInsecureLoopbackClientIds:
-    env.OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS === "1",
+  clientMetadata: null,
+  allowInsecureLoopbackClientIds: false,
   isRemoteControlProgramTurnedOff,
   relay: env.RELAY_URL
     ? createRelayClient({
@@ -143,7 +145,6 @@ const createApplicationContext = (): ApplicationContext => ({
  * are built one time. The key of `signingKey` loads on its first call.
  */
 let context: ApplicationContext | undefined;
-let mcpContext: ApplicationContext | undefined;
 let afterResponseContext: ApplicationContext | undefined;
 
 export const getApplicationContext = () =>
@@ -161,21 +162,5 @@ export const getAfterResponseApplicationContext = () =>
       emitEvents,
       source: "App",
       log,
-    }),
-  });
-
-/**
- * Only for the MCP endpoint. The OAuth endpoints and the consent page use
- * `getApplicationContext()`. The context has the live Discord gateway: the MCP
- * tools do not write to Discord only because they give no app-only option.
- */
-export const getMcpApplicationContext = () =>
-  (mcpContext ??= {
-    ...getApplicationContext(),
-    audit: createPrismaAuditWriter({
-      prisma,
-      log,
-      triggeredViaMcp: true,
-      defer: after,
     }),
   });

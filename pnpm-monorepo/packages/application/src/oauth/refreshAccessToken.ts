@@ -3,19 +3,15 @@ import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { requireSigningKey } from "./accessToken.js";
+import { requireAppLoginClient, requireAppLoginResource } from "./appLogin.js";
 import {
   MAX_OPAQUE_TOKEN_LENGTH,
   MAX_URL_LENGTH,
   REFRESH_TOKEN_GRACE_TIME_IN_MILLISECONDS,
-  SUPPORTED_SCOPES,
 } from "./constants.js";
 import { OAuthTokenError, OAuthTokenErrorCode } from "./errors.js";
 import { createGrantActor, GRANT_ACTOR_SELECT } from "./grantActor.js";
-import {
-  canUseOAuthResource,
-  findOAuthResource,
-  getOAuthResourceOfClient,
-} from "./resources.js";
+import { canUseOAuthResource, OAuthResource } from "./resources.js";
 import { revokeGrant } from "./revokeGrant.js";
 import { hashOpaqueToken } from "./secrets.js";
 import {
@@ -29,7 +25,6 @@ export const refreshAccessTokenInputSchema = z.object({
   refresh_token: z.string().min(1).max(MAX_OPAQUE_TOKEN_LENGTH),
   client_id: z.string().min(1).max(MAX_URL_LENGTH),
   resource: z.string().min(1).max(MAX_URL_LENGTH).optional(),
-  scope: z.string().max(1000).optional(),
 });
 
 const invalidGrant = (description: string) =>
@@ -81,6 +76,9 @@ export const refreshAccessToken = (
   input: z.infer<typeof refreshAccessTokenInputSchema>,
 ): Promise<TokenResponse> =>
   withSpan(context, "refreshAccessToken", async () => {
+    requireAppLoginClient(context, input.client_id);
+    requireAppLoginResource(context, input.resource);
+
     // Before the token is used up: without a key, the client can try again
     await requireSigningKey(context);
 
@@ -136,32 +134,12 @@ export const refreshAccessToken = (
      * token stays unused: a role or the email confirmation can give the
      * access back.
      */
-    const oauthResource = getOAuthResourceOfClient(context, grant.clientId);
     const actor = await createGrantActor(context, grant);
-    if (!actor.hasClearance() || !canUseOAuthResource(actor, oauthResource))
-      throw invalidGrant("The user cannot use the resource");
-
-    // A refresh keeps the resource of the grant
     if (
-      input.resource !== undefined &&
-      findOAuthResource(context, input.resource) !== oauthResource
+      !actor.hasClearance() ||
+      !canUseOAuthResource(actor, OAuthResource.RemoteControlProgram)
     )
-      throw new OAuthTokenError(
-        OAuthTokenErrorCode.InvalidTarget,
-        "The resource is not the resource of the grant",
-      );
-
-    /**
-     * The token keeps the one scope of the grant. Like at the authorization,
-     * the scope of the other resource and `offline_access` have no effect
-     * (RFC 6749 section 3.3).
-     */
-    const requestedScopes = input.scope?.split(" ").filter(Boolean) ?? [];
-    if (requestedScopes.some((scope) => !SUPPORTED_SCOPES.includes(scope)))
-      throw new OAuthTokenError(
-        OAuthTokenErrorCode.InvalidScope,
-        "The scope is not a scope of this authorization server",
-      );
+      throw invalidGrant("The user cannot use the resource");
 
     const successor = createRefreshToken(context, grant.id);
     try {

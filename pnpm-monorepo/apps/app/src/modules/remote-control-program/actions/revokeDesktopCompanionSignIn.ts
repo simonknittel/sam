@@ -2,7 +2,7 @@
 
 import { ActionRefresh, createUseCaseAction } from "@/modules/application";
 import { revokeOwnDesktopCompanionSignInInputSchema } from "@sam-monorepo/api-contract";
-import { revokeOwnDesktopCompanionSignIn } from "@sam-monorepo/application";
+import { revokeOwnDesktopCompanionSignInRoute } from "@sam-monorepo/api-contract/routes";
 import { DESKTOP_COMPANION_SIGN_IN_ERROR_TEXTS } from "../utils/remoteControlProgramErrorTexts";
 
 /**
@@ -12,7 +12,8 @@ import { DESKTOP_COMPANION_SIGN_IN_ERROR_TEXTS } from "../utils/remoteControlPro
 export const revokeDesktopCompanionSignIn = createUseCaseAction({
   name: "revokeDesktopCompanionSignIn",
   schema: revokeOwnDesktopCompanionSignInInputSchema,
-  useCase: revokeOwnDesktopCompanionSignIn,
+  apiRequest: (api, input) =>
+    api.request(revokeOwnDesktopCompanionSignInRoute, { params: input }),
   texts: DESKTOP_COMPANION_SIGN_IN_ERROR_TEXTS,
   refresh: ActionRefresh.Never,
   success: (_t, output) =>

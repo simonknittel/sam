@@ -10,14 +10,10 @@ export interface ClientMetadataDocumentResponse {
  */
 export interface ClientMetadataFetcher {
   /**
-   * Only a public address is permitted, and with `allowLoopback` also the
-   * loopback interface.
+   * Only HTTPS and a public address are permitted.
    *
    * Throws an `Error` with an English message for each failure. The message
    * can contain the hostname, but no data of the response.
    */
-  readonly fetchDocument: (
-    url: URL,
-    options: { readonly allowLoopback: boolean },
-  ) => Promise<ClientMetadataDocumentResponse>;
+  readonly fetchDocument: (url: URL) => Promise<ClientMetadataDocumentResponse>;
 }

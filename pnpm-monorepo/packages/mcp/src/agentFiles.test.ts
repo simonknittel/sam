@@ -9,6 +9,10 @@ const context = {
   urls: createApplicationUrls({
     baseUrl: "https://sam.example.com",
     publicUploadBaseUrl: "https://uploads.example.com",
+    services: {
+      apiBaseUrl: "https://sam-api.example.com",
+      authBaseUrl: "https://sam-auth.example.com",
+    },
   }),
 };
 
@@ -36,7 +40,7 @@ test("an archive has the same bytes at a different time", () => {
   );
 });
 
-test("the plugin has the MCP server of the host and all files of all skills", () => {
+test("the plugin has the MCP server and all files of all skills", () => {
   const files = readArchive(createClaudePluginArchive(context).bytes);
 
   expect(JSON.parse(files[".claude-plugin/plugin.json"] ?? "")).toMatchObject({
@@ -45,7 +49,7 @@ test("the plugin has the MCP server of the host and all files of all skills", ()
   });
   expect(JSON.parse(files[".mcp.json"] ?? "")).toEqual({
     mcpServers: {
-      sam: { type: "http", url: "https://sam.example.com/api/mcp" },
+      sam: { type: "http", url: "https://sam-api.example.com/mcp" },
     },
   });
   for (const skill of SKILL_CATALOG)

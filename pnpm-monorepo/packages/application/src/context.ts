@@ -1,7 +1,6 @@
 import type { Tracer } from "@opentelemetry/api";
 import type { PrismaClientType } from "@sam-monorepo/database";
 import {
-  REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
   REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
   type ActionResult,
   type AuditEventInput,
@@ -358,11 +357,7 @@ export interface ApplicationContext {
    * tokens.
    */
   readonly signingKey: () => Promise<SigningKey | null>;
-  /**
-   * Null when the host does not run the OAuth authorization server (the
-   * Lambda functions). Then only the clients whose cached document is not
-   * expired are accepted.
-   */
+  /** Null for each host except the login service */
   readonly clientMetadata: ClientMetadataFetcher | null;
   /**
    * The Unleash flag `DisableRemoteControlProgram` of the organization. A
@@ -388,7 +383,7 @@ export interface ApplicationContext {
    * public key of `signingKey`.
    */
   readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
-  /** Permits client ids with plain HTTP on a loopback host (tests only) */
+  /** No use case reads it */
   readonly allowInsecureLoopbackClientIds: boolean;
 }
 
@@ -405,45 +400,30 @@ interface ApplicationUrlsOptions {
   readonly baseUrl: string | URL;
   readonly publicUploadBaseUrl: string;
   /**
-   * For a host that works with the access tokens of the login service. Without
-   * it, the addresses are those of the login of the app.
+   * Only a host that works with the access tokens or shows the addresses needs
+   * it. Without it, the services have the address of the app.
    */
   readonly services?: ServiceUrls;
 }
 
 const toIssuer = (url: URL) => url.href.replace(/\/$/, "");
 
-/** The addresses of the API service that the OAuth clients use */
-export const getServiceResourceUrls = (apiBaseUrl: string | URL) => ({
-  mcpResourceUrl: new URL(MCP_RESOURCE_PATH, apiBaseUrl),
-  remoteControlProgramResourceUrl: new URL(
-    REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
-    apiBaseUrl,
-  ),
-});
-
 export const createApplicationUrls = ({
   baseUrl: baseUrlValue,
   publicUploadBaseUrl,
-  services,
+  services = { apiBaseUrl: baseUrlValue, authBaseUrl: baseUrlValue },
 }: ApplicationUrlsOptions): ApplicationContext["urls"] => {
   const baseUrl = new URL(baseUrlValue);
 
   return {
     baseUrl,
     issuer: toIssuer(baseUrl),
-    accessTokenIssuer: toIssuer(
-      services ? new URL(services.authBaseUrl) : baseUrl,
+    accessTokenIssuer: toIssuer(new URL(services.authBaseUrl)),
+    mcpResourceUrl: new URL(MCP_RESOURCE_PATH, services.apiBaseUrl),
+    remoteControlProgramResourceUrl: new URL(
+      REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
+      services.apiBaseUrl,
     ),
-    ...(services
-      ? getServiceResourceUrls(services.apiBaseUrl)
-      : {
-          mcpResourceUrl: new URL("/api/mcp", baseUrl),
-          remoteControlProgramResourceUrl: new URL(
-            REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
-            baseUrl,
-          ),
-        }),
     publicUploadBaseUrl: publicUploadBaseUrl.replace(/\/+$/, ""),
   };
 };

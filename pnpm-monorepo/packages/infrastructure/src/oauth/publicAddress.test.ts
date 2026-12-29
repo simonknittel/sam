@@ -1,10 +1,6 @@
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import {
-  createValidatingLookup,
-  isLoopbackAddress,
-  isPublicAddress,
-} from "./publicAddress.js";
+import { createValidatingLookup, isPublicAddress } from "./publicAddress.js";
 
 describe("isPublicAddress", () => {
   test("accepts public addresses", () => {
@@ -37,13 +33,6 @@ describe("isPublicAddress", () => {
     ])
       expect(isPublicAddress(address), address).toBe(false);
   });
-
-  test("knows the loopback addresses", () => {
-    expect(isLoopbackAddress("127.0.0.1")).toBe(true);
-    expect(isLoopbackAddress("127.1.2.3")).toBe(true);
-    expect(isLoopbackAddress("::1")).toBe(true);
-    expect(isLoopbackAddress("10.0.0.1")).toBe(false);
-  });
 });
 
 describe("createValidatingLookup", () => {
@@ -56,7 +45,7 @@ describe("createValidatingLookup", () => {
   });
 
   test("resolves a hostname with permitted addresses", async () => {
-    const lookup = promisify(createValidatingLookup(isLoopbackAddress));
+    const lookup = promisify(createValidatingLookup(() => true));
 
     await expect(lookup("localhost", { all: true })).resolves.toEqual(
       expect.arrayContaining([
