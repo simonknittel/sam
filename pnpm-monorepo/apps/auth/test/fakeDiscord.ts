@@ -79,6 +79,8 @@ export const startFakeDiscord = async ({
     void (async () => {
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
 
+      if (path === "/") return respond(response, 200, { status: "ok" });
+
       if (path === AUTHORIZATION_PATH && listChoices) {
         const links = (await listChoices()).map(
           ({ label, account }) =>

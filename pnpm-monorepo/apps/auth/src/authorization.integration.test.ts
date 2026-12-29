@@ -9,6 +9,7 @@ import {
   DESKTOP_COMPANION_CLIENT_ID,
 } from "@sam-monorepo/domain";
 import { createRemoteJWKSet } from "jose";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   API_BASE_URL,
@@ -63,6 +64,11 @@ test("an MCP client gets tokens for the API service, and the user gave it a name
   expect(consent.text).toContain("claude.ai");
   // The Enter key in the name field uses the first button
   expect(/value="(allow|deny)"/.exec(consent.text)?.[1]).toBe("allow");
+  // Else the browser shows the page without its look
+  const style = /<style>([\s\S]*?)<\/style>/.exec(consent.text)?.[1] ?? "";
+  expect(consent.headers.get("content-security-policy")).toContain(
+    `'sha256-${createHash("sha256").update(style).digest("base64")}'`,
+  );
   // Else the browser stops the redirect after the form
   expect(consent.headers.get("content-security-policy")).toContain(
     "form-action 'self' http://localhost:53682;",

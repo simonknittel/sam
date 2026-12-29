@@ -30,6 +30,9 @@ input{width:100%;padding:.5rem .75rem;border:1px solid #525252;border-radius:.25
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 `;
 
+/** Not in the template: the formatter would change the text, and thus its hash */
+const STYLE_ELEMENT = new Html(`<style>${STYLE}</style>`);
+
 const STYLE_HASH = createHash("sha256").update(STYLE).digest("base64");
 
 interface PageHeaderOptions {
@@ -68,9 +71,7 @@ export const renderPage = (title: string, content: Html) =>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>${title} | SAM</title>
-        <style>
-          ${new Html(STYLE)}
-        </style>
+        ${STYLE_ELEMENT}
       </head>
       <body>
         <main>
