@@ -1,7 +1,7 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { getDesktopCompanionClientId } from "../oauth/desktopCompanionClient.js";
+import { getDesktopCompanionClientIds } from "../oauth/desktopCompanionClient.js";
 
 /**
  * The grants of the app KI-Agenten: the grants of the MCP server of the actor
@@ -15,5 +15,5 @@ export const getOwnMcpGrantWhere = (
   ({
     userId: actor.userId,
     revokedAt: null,
-    clientId: { not: getDesktopCompanionClientId(context) },
+    clientId: { notIn: getDesktopCompanionClientIds(context) },
   }) satisfies Prisma.OAuthGrantWhereInput;

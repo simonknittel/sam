@@ -2,7 +2,7 @@ import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { NotFoundError } from "../../errors.js";
-import { getDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
+import { getDesktopCompanionClientIds } from "../../oauth/desktopCompanionClient.js";
 import { revokeGrant } from "../../oauth/revokeGrant.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
@@ -48,7 +48,7 @@ export const revokeOwnDesktopCompanionSignIn = (
       where: {
         id: input.grant_id,
         userId: actor.userId,
-        clientId: getDesktopCompanionClientId(context),
+        clientId: { in: getDesktopCompanionClientIds(context) },
       },
       select: { id: true, clientId: true, revokedAt: true },
     });

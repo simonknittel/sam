@@ -1,4 +1,5 @@
 import {
+  DESKTOP_COMPANION_CLIENT_ID,
   DESKTOP_COMPANION_CLIENT_ID_PATH,
   DESKTOP_COMPANION_REDIRECT_URI,
   REMOTE_CONTROL_PROGRAM_SCOPE,
@@ -11,17 +12,22 @@ type ClientContext = Pick<ApplicationContext, "urls">;
 export const DESKTOP_COMPANION_CLIENT_NAME = "SAM Desktop Companion";
 
 /**
- * The client id of the desktop companion: the URL of its Client ID Metadata
- * Document on this host. Each environment has its own client id, thus the
- * program builds it from its SAM address.
+ * The client id of the desktop companion at the login of the app: the URL of
+ * its Client ID Metadata Document
  */
 export const getDesktopCompanionClientId = ({ urls }: ClientContext) =>
   new URL(DESKTOP_COMPANION_CLIENT_ID_PATH, urls.baseUrl).href;
 
+/** At the login service and at the login of the app */
+export const getDesktopCompanionClientIds = (context: ClientContext) => [
+  DESKTOP_COMPANION_CLIENT_ID,
+  getDesktopCompanionClientId(context),
+];
+
 export const isDesktopCompanionClientId = (
   context: ClientContext,
   clientId: string,
-) => clientId === getDesktopCompanionClientId(context);
+) => getDesktopCompanionClientIds(context).includes(clientId);
 
 /**
  * The app serves the document on the client id. The authorization server

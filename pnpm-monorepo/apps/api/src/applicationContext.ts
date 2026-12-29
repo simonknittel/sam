@@ -98,6 +98,7 @@ export const createApiApplicationContext = ({
       isRemoteControlProgramTurnedOff: async () => false,
       relay: null,
       connectionTokenVerificationKey: null,
+      accessTokenVerificationKey: null,
     },
     isDatabaseAvailable: () => isDatabaseAvailable(prisma),
     disconnectDatabase: () => prisma.$disconnect(),

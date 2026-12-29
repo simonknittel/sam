@@ -11,7 +11,7 @@ import {
 import { isLoopbackHostname, MAX_URL_LENGTH } from "./constants.js";
 import {
   DESKTOP_COMPANION_CLIENT_NAME,
-  isDesktopCompanionClientId,
+  getDesktopCompanionClientId,
 } from "./desktopCompanionClient.js";
 
 export enum ClientMetadataErrorReason {
@@ -58,7 +58,7 @@ export const resolveClientMetadata = (
   { clientId }: z.infer<typeof resolveClientMetadataInputSchema>,
 ): Promise<ClientMetadata> =>
   withSpan(context, "resolveClientMetadata", async () => {
-    if (isDesktopCompanionClientId(context, clientId))
+    if (clientId === getDesktopCompanionClientId(context))
       return {
         clientId,
         clientName: DESKTOP_COMPANION_CLIENT_NAME,

@@ -14,6 +14,10 @@ export const AUTHORIZATION_SERVER_METADATA_PATH =
 export const REMOTE_CONTROL_PROGRAM_RESOURCE_PATH =
   "/api/remote-control-program";
 
+/** The same resource at the API service, on the address of this service */
+export const REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH =
+  "/remote-control-program";
+
 /** RFC 9728 section 3.1: the well-known path with the path of the resource */
 export const REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}`;
 
@@ -23,9 +27,12 @@ export const REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH = `/.well-k
  */
 export const REMOTE_CONTROL_PROGRAM_SCOPE = "remote_control_program";
 
+/** The client id of the desktop companion at the login service */
+export const DESKTOP_COMPANION_CLIENT_ID = "sam-desktop-companion";
+
 /**
- * The client id of the desktop companion is the URL of this path on the SAM
- * address: each environment has its own client id.
+ * The client id of the desktop companion at the login of the app is the URL of
+ * this path on the SAM address
  */
 export const DESKTOP_COMPANION_CLIENT_ID_PATH = `${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}/desktop-companion/client-metadata.json`;
 

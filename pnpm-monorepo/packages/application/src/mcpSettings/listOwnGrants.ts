@@ -1,6 +1,7 @@
 import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { GRANT_WITH_REFRESH_TOKEN_WHERE } from "../oauth/grantWithRefreshToken.js";
 import {
   selectSwitchedOffSettings,
   toSwitchedOffMembers,
@@ -46,7 +47,7 @@ export const listOwnGrants = async (
   const grants = await context.prisma.oAuthGrant.findMany({
     where: {
       ...getOwnMcpGrantWhere(context, actor),
-      refreshTokens: { some: {} },
+      ...GRANT_WITH_REFRESH_TOKEN_WHERE,
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAXIMUM_GRANTS,

@@ -1,4 +1,9 @@
-import { calculateJwkThumbprint, exportJWK } from "jose";
+import {
+  calculateJwkThumbprint,
+  createLocalJWKSet,
+  exportJWK,
+  type JWTVerifyGetKey,
+} from "jose";
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import {
@@ -7,7 +12,7 @@ import {
   type SigningKey,
 } from "../context.js";
 import { issueAccessToken, verifyAccessToken } from "./accessToken.js";
-import { InvalidTokenError } from "./errors.js";
+import { InvalidTokenError, SigningKeyUnavailableError } from "./errors.js";
 import { OAuthResource } from "./resources.js";
 
 const GRANT = {
@@ -40,6 +45,7 @@ const createContext = (
     urls: createApplicationUrls({ baseUrl, publicUploadBaseUrl: "" }),
     now: () => new Date(),
     signingKey: () => Promise.resolve(signingKey),
+    accessTokenVerificationKey: null,
   }) as unknown as ApplicationContext;
 
 describe("access tokens", () => {
@@ -82,6 +88,49 @@ describe("access tokens", () => {
         OAuthResource.Mcp,
       ),
     ).rejects.toThrow(InvalidTokenError);
+  });
+
+  test("a host without the private key verifies with the key set of the login service", async () => {
+    const signingKey = await createSigningKey();
+    const services = {
+      apiBaseUrl: "https://api.example.com",
+      authBaseUrl: "https://auth.example.com",
+    };
+    const urls = createApplicationUrls({
+      baseUrl: "https://sam.example.com",
+      publicUploadBaseUrl: "",
+      services,
+    });
+    const token = await issueAccessToken(
+      { ...createContext(signingKey), urls },
+      GRANT,
+    );
+    const createApiContext = (accessTokenVerificationKey: JWTVerifyGetKey) => ({
+      urls,
+      now: () => new Date(),
+      signingKey: () => Promise.resolve(null),
+      accessTokenVerificationKey,
+    });
+
+    const { resource } = await verifyAccessToken(
+      createApiContext(
+        createLocalJWKSet({
+          keys: [{ ...signingKey.publicJwk, kid: signingKey.keyId }],
+        }),
+      ),
+      token,
+      OAuthResource.Mcp,
+    );
+    expect(resource.href).toBe("https://api.example.com/mcp");
+
+    // Not an invalid token: the client keeps it and tries again
+    await expect(
+      verifyAccessToken(
+        createApiContext(() => Promise.reject(new TypeError("fetch failed"))),
+        token,
+        OAuthResource.Mcp,
+      ),
+    ).rejects.toThrow(SigningKeyUnavailableError);
   });
 
   test("refuses a token of a different key", async () => {

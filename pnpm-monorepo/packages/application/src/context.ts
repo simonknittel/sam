@@ -2,6 +2,7 @@ import type { Tracer } from "@opentelemetry/api";
 import type { PrismaClientType } from "@sam-monorepo/database";
 import {
   REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
+  REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
   type ActionResult,
   type AuditEventInput,
   type CitizenRealtimeChannel,
@@ -336,6 +337,8 @@ export interface ApplicationContext {
     readonly baseUrl: URL;
     /** The base URL without the trailing slash */
     readonly issuer: string;
+    /** The issuer of the access tokens of the OAuth clients */
+    readonly accessTokenIssuer: string;
     /**
      * The canonical URL of the MCP endpoint, the audience of the access
      * tokens of the MCP clients
@@ -379,29 +382,68 @@ export interface ApplicationContext {
    * cases verify with the public key of `signingKey`.
    */
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
+  /**
+   * The keys that verify the access tokens of the login service. Null in a
+   * host that signs its access tokens itself: the use cases verify with the
+   * public key of `signingKey`.
+   */
+  readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
   /** Permits client ids with plain HTTP on a loopback host (tests only) */
   readonly allowInsecureLoopbackClientIds: boolean;
+}
+
+/** The path of the MCP endpoint of the API service */
+const MCP_RESOURCE_PATH = "/mcp";
+
+/** The public addresses of the services next to the app */
+export interface ServiceUrls {
+  readonly apiBaseUrl: string | URL;
+  readonly authBaseUrl: string | URL;
 }
 
 interface ApplicationUrlsOptions {
   readonly baseUrl: string | URL;
   readonly publicUploadBaseUrl: string;
+  /**
+   * For a host that works with the access tokens of the login service. Without
+   * it, the addresses are those of the login of the app.
+   */
+  readonly services?: ServiceUrls;
 }
+
+const toIssuer = (url: URL) => url.href.replace(/\/$/, "");
+
+/** The addresses of the API service that the OAuth clients use */
+export const getServiceResourceUrls = (apiBaseUrl: string | URL) => ({
+  mcpResourceUrl: new URL(MCP_RESOURCE_PATH, apiBaseUrl),
+  remoteControlProgramResourceUrl: new URL(
+    REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
+    apiBaseUrl,
+  ),
+});
 
 export const createApplicationUrls = ({
   baseUrl: baseUrlValue,
   publicUploadBaseUrl,
+  services,
 }: ApplicationUrlsOptions): ApplicationContext["urls"] => {
   const baseUrl = new URL(baseUrlValue);
 
   return {
     baseUrl,
-    issuer: baseUrl.href.replace(/\/$/, ""),
-    mcpResourceUrl: new URL("/api/mcp", baseUrl),
-    remoteControlProgramResourceUrl: new URL(
-      REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
-      baseUrl,
+    issuer: toIssuer(baseUrl),
+    accessTokenIssuer: toIssuer(
+      services ? new URL(services.authBaseUrl) : baseUrl,
     ),
+    ...(services
+      ? getServiceResourceUrls(services.apiBaseUrl)
+      : {
+          mcpResourceUrl: new URL("/api/mcp", baseUrl),
+          remoteControlProgramResourceUrl: new URL(
+            REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
+            baseUrl,
+          ),
+        }),
     publicUploadBaseUrl: publicUploadBaseUrl.replace(/\/+$/, ""),
   };
 };

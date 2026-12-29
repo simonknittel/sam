@@ -9,6 +9,8 @@ export interface PrismaAuditWriterOptions {
    * MCP endpoint sets it, thus the use cases do not know about it.
    */
   readonly triggeredViaMcp?: boolean;
+  /** The connected client that does the actions */
+  readonly oauthGrantId?: string;
   /**
    * For example after the response of the request (`after()` of Next.js).
    * Without it, `create()` waits for the write.
@@ -25,6 +27,7 @@ export const createPrismaAuditWriter = ({
   prisma,
   log,
   triggeredViaMcp = false,
+  oauthGrantId,
   defer,
 }: PrismaAuditWriterOptions): ApplicationContext["audit"] => ({
   create: async (events) => {
@@ -43,6 +46,7 @@ export const createPrismaAuditWriter = ({
             createdAt,
             createdById: event.createdById ?? null,
             triggeredViaMcp,
+            oauthGrantId,
           })),
         });
       } catch (error) {

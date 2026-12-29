@@ -74,5 +74,6 @@ export const createApplicationContext = ({
     isRemoteControlProgramTurnedOff: async () => false,
     relay: null,
     connectionTokenVerificationKey: null,
+    accessTokenVerificationKey: null,
   };
 };

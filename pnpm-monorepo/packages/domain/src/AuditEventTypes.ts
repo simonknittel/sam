@@ -325,7 +325,9 @@ export enum AuditEventType {
   OAUTH_GRANT_ADMIN_MODE_UPDATED = "OAUTH_GRANT_ADMIN_MODE_UPDATED",
   /** @deprecated Superseded by MCP_TOOL_SETTING_UPDATED_V2 (the setting moved from the user to the grant) */
   MCP_TOOL_SETTING_UPDATED = "MCP_TOOL_SETTING_UPDATED",
+  /** @deprecated Superseded by OAUTH_RECORDS_PURGED_V2 (one count for all short-lived records) */
   OAUTH_RECORDS_PURGED = "OAUTH_RECORDS_PURGED",
+  OAUTH_RECORDS_PURGED_V2 = "OAUTH_RECORDS_PURGED_V2",
   MANUAL_NOTIFICATION_CREATED = "MANUAL_NOTIFICATION_CREATED",
   OAUTH_GRANT_CREATED_V2 = "OAUTH_GRANT_CREATED_V2",
   OAUTH_GRANT_RENAMED = "OAUTH_GRANT_RENAMED",
@@ -2228,6 +2230,11 @@ export interface AuditEventDataByType {
     refreshTokenCount: number;
     grantCount: number;
     clientMetadataCount: number;
+  };
+
+  [AuditEventType.OAUTH_RECORDS_PURGED_V2]: {
+    recordCount: number;
+    grantCount: number;
   };
 
   /** The receivers as the sender selected them, before the clearance filter */

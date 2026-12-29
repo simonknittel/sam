@@ -163,6 +163,7 @@ const createApplicationContext = (): ApplicationContext => ({
     : null,
   // The app verifies the connection tokens with its own signing key
   connectionTokenVerificationKey: null,
+  accessTokenVerificationKey: null,
 });
 
 /**

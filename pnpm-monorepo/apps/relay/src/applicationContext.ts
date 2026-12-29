@@ -197,6 +197,7 @@ export const createRelayApplicationContext = ({
     // This host is the relay service
     relay: null,
     connectionTokenVerificationKey: keySet,
+    accessTokenVerificationKey: null,
   };
 
   return {

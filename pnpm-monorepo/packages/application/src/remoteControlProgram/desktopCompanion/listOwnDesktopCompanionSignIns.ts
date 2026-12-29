@@ -1,6 +1,7 @@
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { getDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
+import { getDesktopCompanionClientIds } from "../../oauth/desktopCompanionClient.js";
+import { GRANT_WITH_REFRESH_TOKEN_WHERE } from "../../oauth/grantWithRefreshToken.js";
 import { withSpan } from "../../withSpan.js";
 import { requireRemoteControlProgramCitizen } from "../access/remoteControlProgramPermissions.js";
 import {
@@ -60,9 +61,9 @@ export const listOwnDesktopCompanionSignIns = (
     const grants = await context.prisma.oAuthGrant.findMany({
       where: {
         userId: actor.userId,
-        clientId: getDesktopCompanionClientId(context),
+        clientId: { in: getDesktopCompanionClientIds(context) },
         revokedAt: null,
-        refreshTokens: { some: {} },
+        ...GRANT_WITH_REFRESH_TOKEN_WHERE,
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: MAXIMUM_SIGN_INS,

@@ -37,7 +37,7 @@ export const getProtectedResourceMetadata = (
   resource: OAuthResource,
 ) => ({
   resource: getOAuthResourceUrl(context, resource).href,
-  authorization_servers: [context.urls.issuer],
+  authorization_servers: [context.urls.accessTokenIssuer],
   scopes_supported: [getOAuthResourceScope(resource)],
   bearer_methods_supported: ["header"],
 });
