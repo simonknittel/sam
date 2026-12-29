@@ -1,4 +1,4 @@
-import type { Actor } from "@sam-monorepo/application";
+import { createActor, type Actor } from "@sam-monorepo/application";
 import {
   ToolKind,
   type CatalogTool,
@@ -71,9 +71,17 @@ export interface ToolCatalogGroup {
   readonly tools: ToolCatalogEntry[];
 }
 
-/** The app KI-Agenten and the consent page show them */
-export const listToolCatalogGroups = (actor: Actor): ToolCatalogGroup[] => {
-  const catalog = TOOL_CATALOG.filter((tool) => tool.isVisible(actor)).map(
+/**
+ * The tools that a connected client of the actor can have, for the app
+ * KI-Agenten and the consent page. The admin mode of the grant applies, not the
+ * admin mode of the session.
+ */
+export const listGrantToolGroups = (
+  actor: Actor,
+  isAdminModeEnabled: boolean,
+): ToolCatalogGroup[] => {
+  const grantActor = createActor({ ...actor, adminMode: isAdminModeEnabled });
+  const catalog = TOOL_CATALOG.filter((tool) => tool.isVisible(grantActor)).map(
     toToolCatalogEntry,
   );
 
@@ -90,6 +98,6 @@ const TOOL_NAMES: ReadonlySet<string> = new Set(
 
 /**
  * The host checks the names of the tool settings with it, see
- * `mcpToolNameSchema` of the application package
+ * `mcpToolNameSchema` of the contract package
  */
 export const isCatalogToolName = (toolName: string) => TOOL_NAMES.has(toolName);

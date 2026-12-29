@@ -1,11 +1,11 @@
 import { Tile } from "@/modules/common/components/Tile";
-import { listGrantToolGroups } from "@/modules/mcp-settings/utils/listGrantToolGroups";
 import {
   OAuthResource,
   type Actor,
   type AuthorizationRequestValidation,
   type AuthorizationRequestValidationKind,
 } from "@sam-monorepo/application";
+import { listGrantToolGroups } from "@sam-monorepo/mcp";
 import { getRedirectTarget, toConsentFormParameters } from "../utils/consent";
 import { ConsentDecision } from "./ConsentDecision";
 import { DesktopCompanionConsentDecision } from "./DesktopCompanionConsentDecision";

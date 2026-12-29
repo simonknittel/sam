@@ -6,12 +6,11 @@ import {
 } from "@/modules/common/components/TableTile";
 import { UserAgentCell } from "@/modules/common/components/UserAgentCell";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import type { OwnGrant } from "@sam-monorepo/application";
-import type { ToolCatalogGroup } from "@sam-monorepo/mcp";
+import type { OwnGrant } from "@sam-monorepo/api-contract";
+import { listGrantToolGroups, type ToolCatalogGroup } from "@sam-monorepo/mcp";
 import clsx from "clsx";
 import { getMyOAuthGrants } from "../queries/getMyOAuthGrants";
 import { getGrantDisplayName } from "../utils/getGrantDisplayName";
-import { listGrantToolGroups } from "../utils/listGrantToolGroups";
 import { EditMcpToolsButton } from "./EditMcpToolsButton";
 import { OAuthGrantAdminModeSwitch } from "./OAuthGrantAdminModeSwitch";
 import { RenameOAuthGrantButton } from "./RenameOAuthGrantButton";

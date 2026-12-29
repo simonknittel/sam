@@ -1,4 +1,3 @@
-import { getMcpApplicationContext } from "@/modules/application";
 import { handleMcpRequest } from "@/modules/mcp/utils/handleMcpRequest";
 import { withCorsHeaders } from "@/modules/mcp/utils/withCorsHeaders";
 import { isMcpServerDisabled } from "@/modules/oauth/utils/isMcpServerDisabled";
@@ -10,9 +9,7 @@ import {
 export const POST = async (request: Request) => {
   if (await isMcpServerDisabled()) return temporarilyUnavailableResponse();
 
-  return withCorsHeaders(
-    await handleMcpRequest(getMcpApplicationContext(), request),
-  );
+  return withCorsHeaders(await handleMcpRequest(request));
 };
 
 export const OPTIONS = () =>

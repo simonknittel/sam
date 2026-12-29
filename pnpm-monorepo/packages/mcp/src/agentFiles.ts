@@ -25,6 +25,18 @@ const CLAUDE_PLUGIN_DESCRIPTION =
 
 const CLAUDE_PLUGIN_AUTHOR = { name: "SAM" };
 
+/** The paths of the files at the API service */
+export const CLAUDE_MARKETPLACE_PATH = "/ai-agents/claude/marketplace.json";
+
+export const CLAUDE_PLUGIN_ARCHIVE_PATH = "/ai-agents/claude/sam.zip";
+
+/** The path of the Agent Skills Discovery RFC */
+export const SKILL_DISCOVERY_INDEX_PATH =
+  "/.well-known/agent-skills/index.json";
+
+export const getSkillArchivePath = (skillName: string) =>
+  `/.well-known/agent-skills/${encodeURIComponent(skillName)}.zip`;
+
 const SKILL_DISCOVERY_INDEX_SCHEMA =
   "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 
