@@ -6,5 +6,5 @@
     "rootDir": "src",
     "sourceMap": true
   },
-  "exclude": ["src/**/*.test.ts", "test/**"]
+  "exclude": ["src/**/*.test.ts", "test/**", "dev/**"]
 }

@@ -18,24 +18,78 @@ interface PendingCode {
 }
 
 const API_PATH = "/api/v10";
+const AUTHORIZATION_PATH = "/oauth2/authorize";
 
 const respond = (response: ServerResponse, status: number, body: object) => {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
 };
 
+/** The account and its label on the page */
+export interface FakeDiscordChoice {
+  readonly label: string;
+  readonly account: FakeDiscordAccount;
+}
+
+export interface FakeDiscordOptions {
+  readonly port?: number;
+  /** The accounts on the page where a person selects one (local stack) */
+  readonly listChoices?: () => Promise<readonly FakeDiscordChoice[]>;
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (character) => `&#${character.codePointAt(0)?.toString()};`,
+  );
+
 /**
  * The part of Discord that a login uses: the token endpoint with PKCE, the
- * profile and the membership of the guild. The caller answers the page where a
- * person selects the account (`createCallbackUrl()`).
+ * profile and the membership of the guild. Without `listChoices`, the caller
+ * answers the page where a person selects the account (`createCallbackUrl()`).
  */
-export const startFakeDiscord = async (port = 0) => {
+export const startFakeDiscord = async ({
+  port = 0,
+  listChoices,
+}: FakeDiscordOptions = {}) => {
   const codes = new Map<string, PendingCode>();
   const accounts = new Map<string, FakeDiscordAccount>();
+
+  /** The answer of Discord after the person selected the account */
+  const createCallbackUrl = (
+    authorizationUrl: string,
+    account: FakeDiscordAccount,
+  ) => {
+    const { searchParams } = new URL(authorizationUrl, "http://localhost");
+    const redirectUri = searchParams.get("redirect_uri") ?? "";
+    const code = randomUUID();
+    codes.set(code, {
+      account,
+      redirectUri,
+      codeChallenge: searchParams.get("code_challenge") ?? "",
+    });
+
+    const callbackUrl = new URL(redirectUri);
+    callbackUrl.searchParams.set("code", code);
+    callbackUrl.searchParams.set("state", searchParams.get("state") ?? "");
+    return callbackUrl.href;
+  };
 
   const server = createServer((request, response) => {
     void (async () => {
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
+
+      if (path === AUTHORIZATION_PATH && listChoices) {
+        const links = (await listChoices()).map(
+          ({ label, account }) =>
+            `<li><a href="${escapeHtml(createCallbackUrl(request.url ?? "", account))}">${escapeHtml(label)}</a></li>`,
+        );
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(
+          `<!doctype html><title>Fake Discord</title><h1>Fake Discord</h1><p>Log in as:</p><ul>${links.join("")}</ul>`,
+        );
+        return;
+      }
 
       if (request.method === "POST" && path === `${API_PATH}/oauth2/token`) {
         const form = new URLSearchParams(await text(request));
@@ -92,26 +146,8 @@ export const startFakeDiscord = async (port = 0) => {
 
   return {
     apiBaseUrl: `${origin}${API_PATH}`,
-    authorizationUrl: `${origin}/oauth2/authorize`,
-    /** The answer of Discord after the person selected the account */
-    createCallbackUrl: (
-      authorizationUrl: string,
-      account: FakeDiscordAccount,
-    ) => {
-      const { searchParams } = new URL(authorizationUrl);
-      const redirectUri = searchParams.get("redirect_uri") ?? "";
-      const code = randomUUID();
-      codes.set(code, {
-        account,
-        redirectUri,
-        codeChallenge: searchParams.get("code_challenge") ?? "",
-      });
-
-      const callbackUrl = new URL(redirectUri);
-      callbackUrl.searchParams.set("code", code);
-      callbackUrl.searchParams.set("state", searchParams.get("state") ?? "");
-      return callbackUrl.href;
-    },
+    authorizationUrl: `${origin}${AUTHORIZATION_PATH}`,
+    createCallbackUrl,
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
