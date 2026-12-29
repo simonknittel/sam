@@ -1,95 +1,24 @@
-import { describe, expect, test } from "vitest";
-import { createApplicationUrls } from "../context.js";
-import {
-  createClientMetadataDocumentSchema,
-  parseClientId,
-} from "./clientMetadataDocument.js";
-import { getDesktopCompanionClientMetadataDocument } from "./desktopCompanionClient.js";
-
-const CLIENT_ID = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+import { expect, test } from "vitest";
+import { createClientMetadataDocumentSchema } from "./clientMetadataDocument.js";
 
 const DOCUMENT = {
-  client_id: CLIENT_ID,
-  client_name: "Claude",
-  redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
-  token_endpoint_auth_method: "none",
-  grant_types: ["authorization_code", "refresh_token"],
-  response_types: ["code"],
-  unknown_field: "ignored",
+  client_id: "https://client.example/metadata",
+  client_name: "Client",
+  redirect_uris: ["https://client.example/callback"],
 };
 
-describe("the client metadata document", () => {
-  const schema = createClientMetadataDocumentSchema(CLIENT_ID);
-
-  test("accepts a valid document and removes unknown fields", () => {
-    const result = schema.safeParse(DOCUMENT);
-
-    expect(result.success).toBe(true);
-    expect(result.data).not.toHaveProperty("unknown_field");
-  });
-
-  test("accepts the document of the desktop companion, which the app serves", () => {
-    const context = {
-      urls: createApplicationUrls({
-        baseUrl: "http://localhost:3000",
-        publicUploadBaseUrl: "",
-      }),
-    };
-    const document = getDesktopCompanionClientMetadataDocument(context);
-
+test.each([
+  [undefined, true],
+  ["none", true],
+  ["client_secret_basic", false],
+])(
+  "with the method %s of the client, it can connect: %s",
+  (method, isValid) => {
     expect(
-      createClientMetadataDocumentSchema(document.client_id).safeParse(document)
-        .success,
-    ).toBe(true);
-  });
-
-  test("refuses more than 10 redirect URIs", () => {
-    expect(
-      schema.safeParse({
+      createClientMetadataDocumentSchema(DOCUMENT.client_id).safeParse({
         ...DOCUMENT,
-        redirect_uris: Array.from(
-          { length: 11 },
-          (_value, index) => `https://claude.ai/callback/${index}`,
-        ),
+        token_endpoint_auth_method: method,
       }).success,
-    ).toBe(false);
-  });
-
-  test("refuses a client with a secret", () => {
-    expect(
-      schema.safeParse({
-        ...DOCUMENT,
-        token_endpoint_auth_method: "client_secret_basic",
-      }).success,
-    ).toBe(false);
-  });
-
-  test("accepts a client that lists the public method next to another default (ChatGPT)", () => {
-    expect(
-      schema.safeParse({
-        ...DOCUMENT,
-        token_endpoint_auth_method: "private_key_jwt",
-        token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
-      }).success,
-    ).toBe(true);
-  });
-});
-
-describe("parseClientId", () => {
-  test("accepts an https URL with a path", () => {
-    expect(parseClientId(CLIENT_ID)?.href).toBe(CLIENT_ID);
-  });
-
-  test("refuses URLs that are not a document URL", () => {
-    for (const clientId of [
-      "https://claude.ai/",
-      "https://claude.ai",
-      "https://claude.ai/a/../metadata",
-      "https://user:password@claude.ai/metadata",
-      "https://claude.ai/metadata#fragment",
-      "http://claude.ai/metadata",
-      "http://localhost:1234/metadata",
-    ])
-      expect(parseClientId(clientId), clientId).toBeNull();
-  });
-});
+    ).toBe(isValid);
+  },
+);

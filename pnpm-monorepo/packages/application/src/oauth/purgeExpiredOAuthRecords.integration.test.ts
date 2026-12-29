@@ -80,19 +80,7 @@ beforeEach(async () => {
   ({ id: userId } = await prisma.user.create({ data: {} }));
 });
 
-const createClientMetadata = (clientId: string, expiresAt: Date) =>
-  prisma.oAuthClientMetadata.create({
-    data: {
-      clientId,
-      document: {},
-      clientName: "Client",
-      redirectUris: [],
-      fetchedAt: new Date(expiresAt.getTime() - ONE_DAY_IN_MILLISECONDS),
-      expiresAt,
-    },
-  });
-
-test("deletes expired codes, expired refresh tokens, grants without a token and expired client metadata", async () => {
+test("deletes expired codes, expired refresh tokens and grants without a token", async () => {
   const connectedGrant = await createGrant({
     createdAt: new Date(TEST_NOW.getTime() - 40 * ONE_DAY_IN_MILLISECONDS),
   });
@@ -127,22 +115,13 @@ test("deletes expired codes, expired refresh tokens, grants without a token and 
     expiresAt: minutesFromNow(9),
   });
 
-  await createClientMetadata(
-    "https://old.example.com/metadata",
-    minutesFromNow(-25 * 60),
-  );
-  const recentlyExpiredClientMetadata = await createClientMetadata(
-    "https://recent.example.com/metadata",
-    minutesFromNow(-60),
-  );
-
   const { context, auditEvents } = createTestApplicationContext();
 
   const output = await purgeExpiredOAuthRecords(context);
 
-  // 1 code, 1 refresh token and 1 client metadata document
+  // 1 code and 1 refresh token
   expect(output).toEqual({
-    recordCount: 3,
+    recordCount: 2,
     grantCount: 2,
     adminModeResetCount: 0,
   });
@@ -160,13 +139,10 @@ test("deletes expired codes, expired refresh tokens, grants without a token and 
   expect(
     await prisma.oAuthRefreshToken.findMany({ select: { id: true } }),
   ).toEqual([{ id: currentRefreshToken.id }]);
-  expect(
-    await prisma.oAuthClientMetadata.findMany({ select: { id: true } }),
-  ).toEqual([{ id: recentlyExpiredClientMetadata.id }]);
   expect(auditEvents).toEqual([
     {
       type: AuditEventType.OAUTH_RECORDS_PURGED_V2,
-      data: { recordCount: 3, grantCount: 2 },
+      data: { recordCount: 2, grantCount: 2 },
       createdById: null,
     },
   ]);

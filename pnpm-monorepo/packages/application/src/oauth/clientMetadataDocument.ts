@@ -3,7 +3,7 @@ import { MAX_URL_LENGTH } from "./constants.js";
 
 /** Limits of the arrays of a document, against large documents */
 const MAX_REDIRECT_URIS = 10;
-const MAX_TYPES = 10;
+const MAX_AUTH_METHODS = 10;
 
 const PUBLIC_CLIENT_AUTH_METHOD = "none";
 
@@ -23,13 +23,8 @@ export const createClientMetadataDocumentSchema = (clientId: string) =>
       token_endpoint_auth_method: z.string().max(100).optional(),
       token_endpoint_auth_methods_supported: z
         .array(z.string().max(100))
-        .max(MAX_TYPES)
+        .max(MAX_AUTH_METHODS)
         .optional(),
-      client_uri: z.url().max(MAX_URL_LENGTH).optional(),
-      logo_uri: z.url().max(MAX_URL_LENGTH).optional(),
-      scope: z.string().max(1000).optional(),
-      grant_types: z.array(z.string().max(100)).max(MAX_TYPES).optional(),
-      response_types: z.array(z.string().max(100)).max(MAX_TYPES).optional(),
     })
     /**
      * The token endpoint supports only public clients (`none`). A client
@@ -47,26 +42,3 @@ export const createClientMetadataDocumentSchema = (clientId: string) =>
           PUBLIC_CLIENT_AUTH_METHOD,
       { message: "The client does not support the public client method" },
     );
-
-export type ClientMetadataDocument = z.infer<
-  ReturnType<typeof createClientMetadataDocumentSchema>
->;
-
-/**
- * Gives the URL of a client id, or null when the client id is not a valid
- * Client ID Metadata Document URL: `https`, a path, no fragment, no
- * credentials.
- *
- * The client id must be in the normalized form of the URL parser. Thus dot
- * segments, an uppercase host and other forms with two meanings are refused,
- * and the URL that the server fetches is the client id.
- */
-export const parseClientId = (clientId: string): URL | null => {
-  const url = URL.parse(clientId);
-  if (url?.href !== clientId || url.protocol !== "https:") return null;
-
-  // `URL.hash` is empty also for a URL that ends with "#"
-  if (clientId.includes("#") || url.username || url.password) return null;
-
-  return url.pathname === "/" ? null : url;
-};

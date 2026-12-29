@@ -7,7 +7,6 @@ export enum OAuthTokenErrorCode {
   InvalidClient = "invalid_client",
   InvalidGrant = "invalid_grant",
   UnsupportedGrantType = "unsupported_grant_type",
-  InvalidScope = "invalid_scope",
   InvalidTarget = "invalid_target",
 }
 

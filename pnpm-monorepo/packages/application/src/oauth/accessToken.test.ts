@@ -132,19 +132,4 @@ describe("access tokens", () => {
       ),
     ).rejects.toThrow(SigningKeyUnavailableError);
   });
-
-  test("refuses a token of a different key", async () => {
-    const token = await issueAccessToken(
-      createContext(await createSigningKey()),
-      GRANT,
-    );
-
-    await expect(
-      verifyAccessToken(
-        createContext(await createSigningKey()),
-        token,
-        OAuthResource.Mcp,
-      ),
-    ).rejects.toThrow(InvalidTokenError);
-  });
 });

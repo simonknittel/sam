@@ -1,9 +1,6 @@
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
-import {
-  createClientMetadataDocumentSchema,
-  parseClientId,
-} from "./clientMetadataDocument.js";
+import { createClientMetadataDocumentSchema } from "./clientMetadataDocument.js";
 import { isPermittedRedirectUri } from "./matchRedirectUri.js";
 
 export interface LoadedClientMetadataDocument {
@@ -14,7 +11,7 @@ export interface LoadedClientMetadataDocument {
 
 /**
  * The Client ID Metadata Document of a client. The client id is user input of
- * a person who is not signed in: the port `clientMetadata` prevents a
+ * a person who is not signed in. The library checks its form, and the port `clientMetadata` prevents a
  * Server-Side Request Forgery.
  *
  * Each client is a public client: it proves itself with PKCE. A document can
@@ -28,12 +25,12 @@ export const loadClientMetadataDocument = (
   clientId: string,
 ): Promise<LoadedClientMetadataDocument> =>
   withSpan(context, "loadClientMetadataDocument", async () => {
-    const url = parseClientId(clientId);
-    if (!url) throw new Error("The client id is not the URL of a document");
     if (!context.clientMetadata)
       throw new Error("The host cannot fetch client metadata documents");
 
-    const response = await context.clientMetadata.fetchDocument(url);
+    const response = await context.clientMetadata.fetchDocument(
+      new URL(clientId),
+    );
 
     const result = createClientMetadataDocumentSchema(clientId).safeParse(
       JSON.parse(response.body),

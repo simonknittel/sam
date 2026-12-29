@@ -5,7 +5,6 @@ import {
   REMOTE_CONTROL_PROGRAM_SCOPE,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
-import type { ClientMetadataDocument } from "./clientMetadataDocument.js";
 
 type ClientContext = Pick<ApplicationContext, "urls">;
 
@@ -32,14 +31,13 @@ export const isDesktopCompanionClientId = (
 /** The app serves the document on the client id */
 export const getDesktopCompanionClientMetadataDocument = (
   context: ClientContext,
-) =>
-  ({
-    client_id: getDesktopCompanionClientId(context),
-    client_name: DESKTOP_COMPANION_CLIENT_NAME,
-    client_uri: context.urls.baseUrl.href,
-    redirect_uris: [DESKTOP_COMPANION_REDIRECT_URI],
-    token_endpoint_auth_method: "none",
-    grant_types: ["authorization_code", "refresh_token"],
-    response_types: ["code"],
-    scope: REMOTE_CONTROL_PROGRAM_SCOPE,
-  }) satisfies ClientMetadataDocument;
+) => ({
+  client_id: getDesktopCompanionClientId(context),
+  client_name: DESKTOP_COMPANION_CLIENT_NAME,
+  client_uri: context.urls.baseUrl.href,
+  redirect_uris: [DESKTOP_COMPANION_REDIRECT_URI],
+  token_endpoint_auth_method: "none",
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  scope: REMOTE_CONTROL_PROGRAM_SCOPE,
+});

@@ -1,5 +1,3 @@
-import * as z from "zod";
-
 /**
  * The values of the login of the desktop companion (decision 35) and of its
  * connection tokens. The export of the shared definitions contains them, thus
@@ -16,18 +14,14 @@ import * as z from "zod";
 export const DESKTOP_COMPANION_CONFIGURATION_PATH =
   "/api/remote-control-program/desktop-companion/configuration";
 
-export const desktopCompanionConfigurationSchema = z.object({
+export interface DesktopCompanionConfiguration {
   /** The login service (RFC 8414), without a trailing slash */
-  issuer: z.url(),
+  readonly issuer: string;
   /** The resource (RFC 8707) and the audience of the access tokens */
-  resource: z.url(),
+  readonly resource: string;
   /** The route of the connection tokens for the relay service */
-  connection_token_url: z.url(),
-});
-
-export type DesktopCompanionConfiguration = z.output<
-  typeof desktopCompanionConfigurationSchema
->;
+  readonly connection_token_url: string;
+}
 
 /** RFC 8414 section 3 */
 export const AUTHORIZATION_SERVER_METADATA_PATH =

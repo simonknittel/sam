@@ -4,8 +4,6 @@ import { withSpan } from "../withSpan.js";
 import { AUTHORIZATION_CODE_LIFETIME_IN_MILLISECONDS } from "./constants.js";
 import { resetStaleGrantAdminModes } from "./resetStaleGrantAdminModes.js";
 
-const CLIENT_METADATA_RETENTION_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
-
 export interface PurgeExpiredOAuthRecordsOutput {
   /** The codes, the refresh tokens and the other short-lived records */
   readonly recordCount: number;
@@ -57,20 +55,9 @@ export const purgeExpiredOAuthRecords = (
       },
     });
 
-    const clientMetadataCutoff = new Date(
-      now.getTime() - CLIENT_METADATA_RETENTION_IN_MILLISECONDS,
-    );
-    const { count: clientMetadataCount } =
-      await context.prisma.oAuthClientMetadata.deleteMany({
-        where: { expiresAt: { lt: clientMetadataCutoff } },
-      });
-
     const counts = {
       recordCount:
-        authorizationCodeCount +
-        refreshTokenCount +
-        providerRecordCount +
-        clientMetadataCount,
+        authorizationCodeCount + refreshTokenCount + providerRecordCount,
       grantCount,
     };
 
