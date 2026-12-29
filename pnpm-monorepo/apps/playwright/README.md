@@ -10,13 +10,13 @@ database for each test case.
   (through testcontainers) and applies the Prisma migrations to a template
   database. It also starts one RustFS (S3) container, one Unleash (feature
   flags) container, one Soketi (realtime) container and one Meilisearch
-  (search) container, and builds the images of the app, collab and relay
+  (search) container, and builds the images of the app, API, collab and relay
   from their Dockerfiles. The app image gets no settings of the stack,
   because the app reads its settings when it starts.
 - **Per worker** (`fixtures/test.ts`): each Playwright worker clones its own
-  database from the template. It also starts its own collab container, its
-  own relay container (the relay service of the Remote Control Program), its
-  own Discord mock, its own server for the client documents of the MCP test
+  database from the template. It also starts its own API container, its own
+  collab container, its own relay container (the relay service of the Remote
+  Control Program), its own Discord mock, its own server for the client documents of the MCP test
   client (`fixtures/cimd-server.ts`) and its own app container. The app
   container runs like on the server: with a read-only file system, and with
   the internal addresses of the services (see `InternalHost` in
@@ -55,7 +55,7 @@ database for each test case.
 ## Run the tests
 
 ```bash
-pnpm test                          # full suite (builds the app, collab and relay images)
+pnpm test                          # full suite (builds the app, API, collab and relay images)
 PLAYWRIGHT_SKIP_BUILD=1 pnpm test  # reuse the previous images
 pnpm exec playwright test tests/wiki-snapshots.spec.ts # single file
 ```

@@ -1,6 +1,6 @@
 # Infrastructure
 
-This package holds the shared implementations of the ports of the use cases. The ports are the fields of `ApplicationContext` in [`application/src/context.ts`](../application/src/context.ts). Each host composes the implementations in its composition root: the Next.js app in `apps/app/src/modules/application`, the Lambda functions in `apps/lambda/src/common/createApplicationContext.ts`, and the relay service in `apps/relay/src/applicationContext.ts`.
+This package holds the shared implementations of the ports of the use cases. The ports are the fields of `ApplicationContext` in [`application/src/context.ts`](../application/src/context.ts). Each host composes the implementations in its composition root: the Next.js app in `apps/app/src/modules/application`, the API service in `apps/api/src/applicationContext.ts`, the Lambda functions in `apps/lambda/src/common/createApplicationContext.ts`, and the relay service in `apps/relay/src/applicationContext.ts`.
 
 ## Exports
 
@@ -25,6 +25,9 @@ This package holds the shared implementations of the ports of the use cases. The
 | `createMeilisearchSearchEngine`        | `searchEngine` (see [Search](../../../docs/architecture/search.md))                                                                       |
 | `createMeilisearchSearchIndex`         | `searchIndex`                                                                                                                             |
 | `createMeilisearchClient`              | none: the HTTP client of the two adapters, with a timeout                                                                                 |
+| `createJsonLogger`                     | `log`: JSON lines on the standard output, for the API service and the relay service                                                       |
+| `createDiagLogger`                     | none: writes the reports of the OpenTelemetry SDK with the logger                                                                         |
+| `isDatabaseAvailable`                  | none: the database query of a health check                                                                                                |
 
 ## Rules
 

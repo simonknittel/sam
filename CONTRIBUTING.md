@@ -12,11 +12,17 @@ Run the unit tests and the integration tests of one package from `pnpm-monorepo`
 pnpm --filter @sam-monorepo/<package> run test
 ```
 
-These packages have tests: `app`, `application`, `domain`, `infrastructure`, `lambda`, `mcp`, `relay`, `remote-control-program-runtime` and `wiki-editor`. The integration tests of `application` and `relay` start a database container, thus Docker must run.
+These packages have tests: `api`, `api-contract`, `app`, `application`, `domain`, `infrastructure`, `lambda`, `mcp`, `relay`, `remote-control-program-runtime` and `wiki-editor`. The integration tests of `api`, `application` and `relay` start a database container, thus Docker must run.
 
-Do not set `VITEST_MAX_WORKERS` for `application` and `relay`. The files of their integration tests share one database and must run one after the other. The variable overrides `fileParallelism: false`, and then many tests fail with foreign key errors and write conflicts.
+Do not set `VITEST_MAX_WORKERS` for `api`, `application` and `relay`. The files of their integration tests share one database and must run one after the other. The variable overrides `fileParallelism: false`, and then many tests fail with foreign key errors and write conflicts.
 
 For the end-to-end tests, see the [Playwright README](./pnpm-monorepo/apps/playwright/README.md).
+
+After an intended change of a public route, update the committed OpenAPI document. Its diff shows what changes for the external apps:
+
+```sh
+pnpm --filter @sam-monorepo/api exec vitest run --update src/openApiDocument.integration.test.ts
+```
 
 ## Format the code
 

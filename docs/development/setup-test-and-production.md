@@ -8,7 +8,7 @@ Create the production database. The server must have:
 2. `timescaledb` in `shared_preload_libraries` (a change needs a restart of the server), and `timescaledb.telemetry_level = off`.
 3. The extension in the database of SAM, before the first `prisma migrate deploy`. Only a superuser can create it: `CREATE EXTENSION IF NOT EXISTS timescaledb;`.
 4. The user of the app as the owner of the database. With this user, the migrations create the extensions `pg_trgm` and `citext`.
-5. A connection limit of the user of the app that is much higher than the normal use. Each process that uses the database keeps a pool of up to 10 connections (the default of `DATABASE_POOL_SIZE`): the app, the collab server, the relay service and each instance of a Lambda function.
+5. A connection limit of the user of the app that is much higher than the normal use. Each process that uses the database keeps a pool of up to 10 connections (the default of `DATABASE_POOL_SIZE`): the app, the API service, the collab server, the relay service and each instance of a Lambda function.
 
 ## 2. Set up Cloudflare R2
 
@@ -257,3 +257,18 @@ searches show an error or find nothing.
    same network as Meilisearch can use an internal address (see
    [env.ts](../../pnpm-monorepo/apps/app/src/env.ts)). The function needs the
    public address.
+
+## 12. Set up the API service
+
+The app needs the API service for some modules, for example the penalty points.
+
+1. Run the image `ghcr.io/simonknittel/sam-api` (see [Releases](./releasing.md#api-service)). Pin the tag of a commit SHA, not `latest`. The container listens on port 5230 and does not write to its file system. Set a memory limit for the container: the heap of Node.js gets 60 percent of it.
+2. Put the container into a private network with the app and the database. Do not give it a public host name: at the moment, only the app calls it.
+3. Set the environment variables of the container. [env.ts](../../pnpm-monorepo/apps/api/src/env.ts) describes each variable and its default. In production:
+   - `DATABASE_URL`: the database of the app. `DATABASE_POOL_SIZE` is the maximum number of its connections (default: 10).
+   - `APP_BASE_URL`: the `APP_BASE_URL` of the app.
+   - `API_SERVICE_CREDENTIAL`: a secret that you make with `openssl rand -hex 32`.
+   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_EVENT_BUS_ARN`: the values of the app. Without them, the service sends no notifications.
+   - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the traces.
+4. Make sure that `/health` answers.
+5. Set `API_URL` (for example `http://sam-api:5230`) and the same `API_SERVICE_CREDENTIAL` for the app. The app does not start without them.

@@ -1,6 +1,6 @@
 # Application
 
-This package holds the use cases of SAM. A use case is one read or one write of a feature. The Next.js app, the MCP server, the Lambda functions and the relay service call the same use cases. The package does not know Next.js, React or the MCP transport.
+This package holds the use cases of SAM. A use case is one read or one write of a feature. The Next.js app, the API service, the MCP server, the Lambda functions and the relay service call the same use cases. The package does not know Next.js, React or the MCP transport.
 
 ## Use cases
 
@@ -11,7 +11,7 @@ Each use case has this signature:
 ```
 
 - `context` gives the services of the app that runs the use case: the ports of [`src/context.ts`](src/context.ts) and [`src/ports/`](src/ports). Their doc comments describe the calls and the meaning of a null port. A use case that needs a null `changelog`, `liveChangelog` or `collab` throws a `ConflictError`. The shared implementations of the ports are in [`packages/infrastructure`](../infrastructure/README.md).
-- `actor` is the user for whom the use case runs (`src/actor.ts`). The Next.js app builds it from the session, the MCP server from the access token, and the relay service from the connection token of a runtime.
+- `actor` is the user for whom the use case runs (`src/actor.ts`). The Next.js app and the API service build it from the session, the MCP server from the access token, and the relay service from the connection token of a runtime.
 - A use case without a user, for example the public token endpoint of the OAuth server, takes `(context, input)`.
 - The use cases of a feature live in `src/<feature>/` with a barrel `index.ts` that the package index re-exports.
 
@@ -62,7 +62,7 @@ export const renameShip = async (
 
 ## Exceptions
 
-- **Row helpers** (`find…` and `count…`) give rows only to the renderers of the app. They have no input schema and no output type, and no MCP tool calls them. When a row helper checks no permission, its doc comment says so, and the caller checks it.
+- **Row helpers** (`find…` and `count…`) give rows only to the renderers of the app. They have no input schema and no output type, and no MCP tool calls them. A row helper that a route of the API service uses has an output schema in `api-contract`. When a row helper checks no permission, its doc comment says so, and the caller checks it.
 - **Scopes of the wiki and of the career flows.** A scope entry point (`build…WikiContext`, `findReadableWikiScope` and `loadFlowContext`) gives a scope or null, and the caller gives its own not-found answer. A scope helper takes a scope that the caller loaded for the same actor. Inside the package, the use cases load the scope of a page with `requireWikiPageOfScope()`, which throws the errors itself.
 - **Rules** (`is…`, `to…` and `can…`) are pure functions or boolean checks, not reads. The app applies them to rows, the MCP tools use them for the visibility of a tool.
 - **Use cases without an actor.** The admin toolbar, the development login, `findSessionIdByToken`, `confirmEmailWithToken`, `sendEmailConfirmation`, the Human Resources reads of the clearance page, `findSeasonalTheme`, `isWelcomeDayOfCitizen`, the recipient rules and the delivery store of the notifications, and the use cases of the relay service that run before a runtime has an actor or for a delivery (`authenticateRuntimeConnection`, `loadReadAccessToOwner` and `findWatchingViewers`). They check no permission, or a token is the proof. A host must not call them without a check of its own. During an assume, the actor is the assumed user, thus the use cases of the admin toolbar take the id of the admin as input, and the host keeps the admin gate.
@@ -76,6 +76,6 @@ The integration tests (`*.integration.test.ts`) run against a Postgres testconta
 ## Add a feature
 
 1. Put the pure rules that more than one host can use into `domain`.
-2. Add `src/<feature>/<useCase>.ts` with the input schema, the output type and the use case. Export them from the barrel `src/<feature>/index.ts`. The package index re-exports the barrel.
+2. Add `src/<feature>/<useCase>.ts` with the input schema, the output type and the use case. Export them from the barrel `src/<feature>/index.ts`. The package index re-exports the barrel. When the module of the feature runs in the API service (see [Inside the API service](../../../docs/architecture/code-structure.md#inside-the-api-service)), the schemas and the error messages go into `api-contract`. Then define the route in `api-contract/src/routes`, register it in `apps/api/src/routes`, and call it from the app instead of step 3.
 3. Next.js app: the composition root is `apps/app/src/modules/application`. A server action parses the `FormData` with the schema, calls the use case with `getApplicationContext()` and `await toActor(authentication.session)`, keeps its `refresh()`, and maps the errors with `mapApplicationErrorToActionResponse()` and the texts of the feature. An action of the standard shape uses `createUseCaseAction()` of the composition root. Pages and queries get the actor with `getRequestActor()` and map the errors with `throwApplicationErrorForPage()`. tRPC procedures call the read use cases with `toActor(ctx.session)`.
 4. MCP server: [add a tool](../../../docs/development/extending-features.md#add-an-mcp-tool) that shows the input schema and calls the use case.

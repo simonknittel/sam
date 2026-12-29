@@ -83,6 +83,7 @@ defaults apply.
 | soketi metrics     | 9601          | 9601 + N |
 | collab (wiki)      | 5210          | 5210 + N |
 | relay              | 5220          | 5220 + N |
+| API service        | 5230          | 5230 + N |
 | rustfs S3          | 9000          | 9000 + N |
 | unleash flags      | 4242          | 4242 + N |
 | otel collector     | 4318          | 4318 + N |
@@ -242,9 +243,20 @@ without the relay service. Logs: `docker compose logs sam-relay`. After a
 change of `pnpm-monorepo/apps/relay` or of its packages, run the script
 again.
 
+## API service
+
+The script starts `apps/api` from its source (`pnpm run dev`), with its own
+`.env` file, and appends `API_URL` and `API_SERVICE_CREDENTIAL` to the app
+`.env` if they are missing. The service starts again after a change of its
+source and after a build of a workspace package. It prints its log path. For
+a request without the app, send the credential from
+`pnpm-monorepo/apps/api/.env` as `x-service-credential` and the session token
+as a bearer token.
+
 ## Shutdown
 
-Kill the dev server that you started; `up.sh` prints its log path.
+Kill the dev server and the API service that you started; `up.sh` prints
+their log paths.
 
 **Worktree stack that you keep:** `docker compose stop` — this keeps the
 seeded database for the next time.
