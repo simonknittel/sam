@@ -17,7 +17,7 @@ import {
   DESKTOP_COMPANION_REDIRECT_URI,
 } from "@sam-monorepo/domain";
 import type { JWK } from "jose";
-import { errors, Provider, type Configuration, type JWKS } from "oidc-provider";
+import { errors, Provider, type Configuration } from "oidc-provider";
 import {
   INTERACTION_LIFETIME_IN_SECONDS,
   type CookieNames,
@@ -114,7 +114,7 @@ export const createProvider = ({
 }: ProviderOptions) => {
   const provider = new Provider(context.urls.accessTokenIssuer, {
     adapter: createProviderStorage(context),
-    jwks: { keys: [...signingKeys] } as JWKS,
+    jwks: { keys: [...signingKeys] },
     cookies: {
       keys: [...cookieKeys],
       names: {
@@ -163,7 +163,7 @@ export const createProvider = ({
     fetch: async (url) => {
       const { document, cacheControl } = await loadClientMetadataDocument(
         context,
-        String(url),
+        new Request(url).url,
       );
 
       return Response.json(document, {
@@ -234,7 +234,7 @@ export const createProvider = ({
       rpInitiatedLogout: { enabled: false },
       userinfo: { enabled: false },
     },
-  } as Configuration);
+  });
 
   // `createServer()` sets the header `X-Forwarded-Proto` itself
   provider.proxy = true;

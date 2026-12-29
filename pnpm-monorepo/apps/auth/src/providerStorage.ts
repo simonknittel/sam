@@ -125,8 +125,7 @@ const createRecordStorage = (
     // The library compares only the user of the session, thus the payload
     // needs no identifier
     findByUid: async (uid) =>
-      (await findProviderRecordByUid(context, kind, uid))?.payload as
-        AdapterPayload | undefined,
+      (await findProviderRecordByUid(context, kind, uid))?.payload,
 
     findByUserCode: notSupported("DeviceCode"),
 
