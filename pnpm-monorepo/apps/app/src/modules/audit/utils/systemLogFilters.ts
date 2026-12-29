@@ -59,6 +59,8 @@ export const systemLogFilters = defineListFilters(
     }),
     /** The choices are the users of the events */
     createdById: multiChoiceFilter({ label: "User" }),
+    /** The choices are the connected clients of the events */
+    connectionId: multiChoiceFilter({ label: "Client" }),
   },
   { cursorPagination: true },
 );

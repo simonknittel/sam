@@ -47,6 +47,7 @@ export const getAuditEvents = cache(
       access: AuditEventAccess = AuditEventAccess.Write,
       from?: string | null,
       to?: string | null,
+      connectionId: readonly string[] = [],
     ) => {
       const { gte, lt } = getDateRangeFilter(from, to);
 
@@ -61,6 +62,8 @@ export const getAuditEvents = cache(
           to: lt,
           include_high_volume: volume === SystemLogVolume.All,
           triggered_via_mcp: getTriggeredViaMcp(origin),
+          connection_ids:
+            connectionId.length > 0 ? [...connectionId] : undefined,
           access,
           limit: AUDIT_EVENTS_PAGE_SIZE,
           cursor: cursor ?? undefined,

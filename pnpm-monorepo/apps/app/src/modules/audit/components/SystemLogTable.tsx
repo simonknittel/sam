@@ -4,20 +4,32 @@ import {
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import type { AuditEventOutput } from "@sam-monorepo/application";
 import { type SearchParams } from "nuqs/server";
-import { FaCheck } from "react-icons/fa";
 import { getAuditEvents } from "../queries/getAuditEvents";
 import { getSystemLogFilterChoices } from "../queries/getSystemLogFilterChoices";
 import { getAuditEventMessage } from "../utils/getAuditEventMessage";
+import { getClientLabel } from "../utils/getClientLabel";
 import { systemLogFilters } from "../utils/systemLogFilters";
 
 const COLUMNS: TableColumn[] = [
   { key: "date", label: "Date", track: "150px", minWidth: 150 },
   { key: "type", label: "Type", track: "250px", minWidth: 250 },
   { key: "user", label: "User", track: "150px", minWidth: 150 },
-  { key: "origin", label: "MCP", track: "70px", minWidth: 70 },
+  { key: "client", label: "Client", track: "150px", minWidth: 150 },
   { key: "message", label: "Message", track: "1fr", minWidth: 226 },
 ];
+
+/** An event from before the login service has no client, only the origin */
+const getClient = ({ client, triggered_via_mcp }: AuditEventOutput) => {
+  if (client)
+    return getClientLabel({
+      name: client.name,
+      customName: client.custom_name,
+    });
+
+  return triggered_via_mcp ? "MCP" : undefined;
+};
 
 interface Props {
   readonly className?: string;
@@ -32,6 +44,7 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
   const {
     type,
     createdById,
+    connectionId,
     cursor,
     direction,
     volume,
@@ -51,6 +64,7 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
     access,
     from,
     to,
+    connectionId,
   );
 
   const isLastPage = !nextCursor;
@@ -77,6 +91,7 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
       {events.map((event) => {
         const message = getAuditEventMessage(event.type, event.data);
         const createdBy = event.created_by?.name || event.created_by?.user_id;
+        const client = getClient(event);
 
         return (
           <TRow key={event.id} className="h-8">
@@ -93,13 +108,8 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
               {createdBy}
             </td>
 
-            <td>
-              {event.triggered_via_mcp && (
-                <>
-                  <FaCheck aria-hidden className="text-white" />
-                  <span className="sr-only">Ja</span>
-                </>
-              )}
+            <td title={client} className="truncate">
+              {client}
             </td>
 
             <td title={message} className="truncate">

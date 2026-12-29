@@ -73,6 +73,13 @@ export const listAuditEventsInputSchema = z.object({
     .describe(
       "true: only the events of the actions through the MCP server. false: only the other events. Without this filter: all events.",
     ),
+  connection_ids: z
+    .array(idSchema)
+    .max(MAXIMUM_FILTER_VALUES)
+    .optional()
+    .describe(
+      "Only the events of these connected clients: client.connection_id of earlier results.",
+    ),
   include_high_volume: z
     .boolean()
     .default(false)
@@ -98,6 +105,15 @@ export interface AuditEventCreatorOutput {
   readonly citizen: CitizenReference | null;
 }
 
+/** One connection of an OAuth client to a user, for example an AI client */
+export interface AuditEventClientOutput {
+  readonly connection_id: string;
+  /** The client gave this name itself */
+  readonly name: string;
+  /** The name that the user gave the client */
+  readonly custom_name: string | null;
+}
+
 export interface AuditEventOutput {
   readonly id: string;
   readonly type: string;
@@ -105,6 +121,8 @@ export interface AuditEventOutput {
   /** Null for an event without a user (for example an automation run) */
   readonly created_by: AuditEventCreatorOutput | null;
   readonly triggered_via_mcp: boolean;
+  /** Null for the app, and for the events from before the login service */
+  readonly client: AuditEventClientOutput | null;
   /**
    * The payload as the app stored it. Some rows store it JSON-encoded as a
    * string.
@@ -124,6 +142,7 @@ const AUDIT_EVENT_SELECT = {
   createdAt: true,
   data: true,
   triggeredViaMcp: true,
+  oauthGrant: { select: { id: true, clientName: true, customName: true } },
   createdBy: {
     select: {
       id: true,
@@ -173,6 +192,9 @@ const buildWhere = (
   ...(input.triggered_via_mcp === undefined
     ? {}
     : { triggeredViaMcp: input.triggered_via_mcp }),
+  ...(input.connection_ids && input.connection_ids.length > 0
+    ? { oauthGrantId: { in: input.connection_ids } }
+    : {}),
   ...(input.from || input.to
     ? {
         createdAt: {
@@ -195,6 +217,11 @@ const toAuditEventOutput = (
     citizen: toCitizenReference(event.createdBy.citizen),
   },
   triggered_via_mcp: event.triggeredViaMcp,
+  client: event.oauthGrant && {
+    connection_id: event.oauthGrant.id,
+    name: event.oauthGrant.clientName,
+    custom_name: event.oauthGrant.customName,
+  },
   data: event.data,
 });
 
