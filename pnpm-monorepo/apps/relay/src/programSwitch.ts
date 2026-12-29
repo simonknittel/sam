@@ -30,8 +30,8 @@ export interface SettableProgramSwitch extends ProgramSwitch {
 }
 
 /**
- * The switch in memory, with the program on at the start: the relay service
- * without the configuration of Unleash, the Unleash client and the tests
+ * The switch in memory, with the program on at the start: for the Unleash
+ * client and the tests
  */
 export const createProgramSwitch = (): SettableProgramSwitch => {
   const listeners = new Set<(isTurnedOff: boolean) => void>();
@@ -57,8 +57,9 @@ export const createProgramSwitch = (): SettableProgramSwitch => {
 };
 
 interface UnleashProgramSwitchOptions {
-  readonly url: string;
-  readonly token: string;
+  /** Without the URL or the token, the program is always on */
+  readonly url: string | undefined;
+  readonly token: string | undefined;
   /** The Playwright stack gives each worker its own app name */
   readonly appName: string;
   /** A change of the flag reaches the runtimes within this time */

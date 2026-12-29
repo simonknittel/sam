@@ -2,11 +2,7 @@ import { stopOnSignal, type HostProcess } from "@sam-monorepo/infrastructure";
 import { createRelayApplicationContext } from "./applicationContext.js";
 import { createFeedEntryDelivery } from "./delivery/index.js";
 import type { RelayEnvironment } from "./env.js";
-import {
-  createProgramSwitch,
-  createUnleashProgramSwitch,
-  type ProgramSwitch,
-} from "./programSwitch.js";
+import { createUnleashProgramSwitch } from "./programSwitch.js";
 import { createRelayServer } from "./relayServer.js";
 import type { Telemetry } from "./telemetry.js";
 import { MILLISECONDS_PER_SECOND } from "./time.js";
@@ -36,33 +32,18 @@ export const runRelayService = async ({
   telemetry,
 }: RelayServiceOptions) => {
   const { log } = host;
-  const {
-    UNLEASH_SERVER_API_URL: unleashUrl,
-    UNLEASH_SERVER_API_TOKEN: unleashToken,
-  } = environment;
-  let programSwitch: ProgramSwitch;
-  if (unleashUrl && unleashToken) {
-    const unleashProgramSwitch = createUnleashProgramSwitch({
-      url: unleashUrl,
-      token: unleashToken,
-      appName: environment.UNLEASH_APP_NAME,
-      refreshIntervalMilliseconds:
-        environment.UNLEASH_REVALIDATE_SECONDS * MILLISECONDS_PER_SECOND,
-      log,
-    });
-    if (
-      !(await unleashProgramSwitch.waitUntilReady(
-        UNLEASH_READY_TIMEOUT_MILLISECONDS,
-      ))
-    )
-      log.warn(
-        "Unleash did not answer in time: the program is on until its first answer",
-      );
-    programSwitch = unleashProgramSwitch;
-  } else {
-    log.warn("No Unleash is configured: the program is on");
-    programSwitch = createProgramSwitch();
-  }
+  const programSwitch = createUnleashProgramSwitch({
+    url: environment.UNLEASH_SERVER_API_URL,
+    token: environment.UNLEASH_SERVER_API_TOKEN,
+    appName: environment.UNLEASH_APP_NAME,
+    refreshIntervalMilliseconds:
+      environment.UNLEASH_REVALIDATE_SECONDS * MILLISECONDS_PER_SECOND,
+    log,
+  });
+  if (!(await programSwitch.waitUntilReady(UNLEASH_READY_TIMEOUT_MILLISECONDS)))
+    log.warn(
+      "Unleash did not answer in time: the program is on until its first answer",
+    );
 
   const { context, keySet, isDatabaseAvailable, disconnectDatabase } =
     createRelayApplicationContext({ environment, log, programSwitch });
