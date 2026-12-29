@@ -20,13 +20,14 @@
     "@sam-monorepo/api-contract": "workspace:*",
     "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
+    "@sam-monorepo/domain": "workspace:*",
     "@sam-monorepo/infrastructure": "workspace:*",
+    "@sam-monorepo/mcp": "workspace:*",
     "fastify": "5.12.10",
     "fastify-type-provider-zod": "7.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@sam-monorepo/domain": "workspace:*",
     "@testcontainers/postgresql": "12.2.3",
     "@types/node": "26.6.12",
     "openapi-types": "12.1.3",

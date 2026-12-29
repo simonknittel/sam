@@ -30,6 +30,7 @@ const ALLOWED_PACKAGES = [
   "@sam-monorepo/database",
   "@sam-monorepo/domain",
   "@sam-monorepo/infrastructure",
+  "@sam-monorepo/mcp",
 ];
 
 const readImports = async () => {
