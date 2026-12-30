@@ -1,5 +1,5 @@
 -- The end of the OAuth login of the app for the old versions of the desktop
--- companion, and of the columns for the Discord tokens, which are always NULL.
+-- companion, and of the columns for the Discord tokens, which nothing reads.
 --
 -- Apply after the releases of the app, the API service, the authentication
 -- service, the relay service and the Lambda functions without the models (see
