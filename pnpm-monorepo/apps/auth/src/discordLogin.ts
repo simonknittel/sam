@@ -73,8 +73,9 @@ export const createDiscordLogin = (
           state,
           code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
           code_challenge_method: "S256",
-          // No page of Discord for a person who confirmed the scopes before
-          prompt: "none",
+          // Discord asks at each login. Without its page, the next login after a
+          // logout would use the same Discord account without a question.
+          prompt: "consent",
         }),
         pendingLogin: { interactionUid, state, codeVerifier },
       };
