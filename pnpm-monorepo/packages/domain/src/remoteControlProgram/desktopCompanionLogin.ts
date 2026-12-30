@@ -6,24 +6,6 @@
  * the paths.
  */
 
-/**
- * The document with the public addresses of the authentication service and of
- * the API service, on the SAM address. The desktop companion trusts only the
- * hosts of this document, thus a service can move without a new version of the
- * program.
- */
-export const DESKTOP_COMPANION_CONFIGURATION_PATH =
-  "/api/remote-control-program/desktop-companion/configuration";
-
-export interface DesktopCompanionConfiguration {
-  /** The authentication service (RFC 8414), without a trailing slash */
-  readonly issuer: string;
-  /** The resource (RFC 8707) and the audience of the access tokens */
-  readonly resource: string;
-  /** The route of the connection tokens for the relay service */
-  readonly connection_token_url: string;
-}
-
 /** RFC 8414 section 3 */
 export const AUTHORIZATION_SERVER_METADATA_PATH =
   "/.well-known/oauth-authorization-server";

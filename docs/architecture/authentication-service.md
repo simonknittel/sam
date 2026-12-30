@@ -54,12 +54,10 @@ sequenceDiagram
   There is no Dynamic Client Registration.
 - **The desktop companion** is a fixed client: `sam-desktop-companion`, with the
   redirect URI `http://127.0.0.1/callback` and the random port of the program
-  (RFC 8252 section 7.3). It gets the addresses of the authentication service
-  and of the API service from SAM
-  (`<SAM address>/api/remote-control-program/desktop-companion/configuration`),
-  and trusts only the hosts in this document. The installed versions that do not
-  read it sign in through the app, which has an OAuth login only for them
-  (`apps/app/src/modules/oauth`).
+  (RFC 8252 section 7.3). The build of the program sets the addresses of SAM, of
+  the authentication service and of the API service. Thus a new address needs a new
+  version of the program. The versions 0.6.0 and older sign in through the app,
+  which has an OAuth login only for them (`apps/app/src/modules/oauth`).
 
 All clients are public clients (`none`) with the authorization code grant, PKCE
 (`S256`) and refresh tokens.
