@@ -19,6 +19,7 @@ import { createTestSigningKey } from "../../../test/signingKey.js";
 import type { Actor } from "../../actor.js";
 import { SIGNING_KEY_ALGORITHM, type SigningKey } from "../../context.js";
 import { ForbiddenError, NotFoundError } from "../../errors.js";
+import { InvalidTokenError } from "../../oauth/errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { authenticateRuntimeConnection } from "../runtimes/authenticateRuntimeConnection.js";
 import { claimRuntimePresence } from "../runtimes/claimRuntimePresence.js";
@@ -76,7 +77,7 @@ const createRelayContext = () =>
 const createOwner = () => createCitizenActor("owner", OWNER_PERMISSIONS);
 
 /** The grant, the refresh token and an access token of a login of the program */
-const signInDesktopCompanion = async ({ userId }: Actor) => {
+const signInDesktopCompanion = async ({ userId }: Actor, subject = userId) => {
   const { urls } = createApiContext().context;
   const grant = await prisma.oAuthGrant.create({
     data: {
@@ -102,7 +103,7 @@ const signInDesktopCompanion = async ({ userId }: Actor) => {
     accessToken: await signTestAccessToken({
       signingKey,
       urls,
-      grant,
+      grant: { ...grant, userId: subject },
       issuedAt: TEST_NOW,
     }),
   };
@@ -149,6 +150,22 @@ test("a connection token works only for the runtime kind of its source", async (
   await expect(
     authenticate(sessionToken, RuntimeKind.desktop_companion),
   ).rejects.toThrow(refusal);
+});
+
+test("a sign-in works with the id of the user and with the id of the citizen, and not with a different one", async () => {
+  const owner = await createOwner();
+  const { context } = createApiContext();
+  const authenticate = async (subject: string) =>
+    authenticateDesktopCompanion(
+      context,
+      (await signInDesktopCompanion(owner, subject)).accessToken,
+    );
+
+  for (const subject of [owner.userId, owner.citizen!.id])
+    await expect(authenticate(subject)).resolves.toBeDefined();
+  await expect(authenticate("different")).rejects.toBeInstanceOf(
+    InvalidTokenError,
+  );
 });
 
 /** The handshake of the relay service up to the claim of the presence */
