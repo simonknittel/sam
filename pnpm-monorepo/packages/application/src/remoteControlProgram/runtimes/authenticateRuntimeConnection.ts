@@ -1,5 +1,6 @@
 import {
   connectionTokenSchema,
+  DESKTOP_COMPANION_CLIENT_ID,
   runtimeIdSchema,
   RuntimeKind,
 } from "@sam-monorepo/domain";
@@ -9,7 +10,6 @@ import { getEffectiveRolesOfCitizen } from "../../auth/getEffectiveRolesOfCitize
 import { createUserActor, USER_ACTOR_SELECT } from "../../auth/userActor.js";
 import type { ApplicationContext } from "../../context.js";
 import { ForbiddenError } from "../../errors.js";
-import { isDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
@@ -93,7 +93,7 @@ const requireActiveOAuthGrant = async (
     !grant ||
     grant.revokedAt ||
     grant.userId !== userId ||
-    !isDesktopCompanionClientId(context, grant.clientId)
+    grant.clientId !== DESKTOP_COMPANION_CLIENT_ID
   )
     throw new ForbiddenError(
       RemoteControlProgramErrorMessage.OAuthGrantRevoked,

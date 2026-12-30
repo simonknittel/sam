@@ -7,7 +7,6 @@ import {
   type ApplicationContext,
 } from "../../context.js";
 import { ConflictError, ForbiddenError } from "../../errors.js";
-import { requireSigningKey } from "../../oauth/accessToken.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { isKeySetFetchError, KeySetUnavailableError } from "./keySetErrors.js";
 
@@ -43,8 +42,17 @@ export const RUNTIME_CONNECTION_TOKEN_AUDIENCE = "sam_relay_connection";
 
 const MILLISECONDS_PER_SECOND = 1_000;
 
-const createKeyNotConfiguredError = () =>
-  new ConflictError(RemoteControlProgramErrorMessage.TokenKeyNotConfigured);
+const requireSigningKey = async (
+  context: Pick<ApplicationContext, "signingKey">,
+) => {
+  const signingKey = await context.signingKey();
+  if (!signingKey)
+    throw new ConflictError(
+      RemoteControlProgramErrorMessage.TokenKeyNotConfigured,
+    );
+
+  return signingKey;
+};
 
 export interface RuntimeConnectionTokenClaims {
   readonly userId: string;
@@ -74,10 +82,7 @@ export const signRuntimeConnectionToken = async (
     oauthGrantId,
   }: RuntimeConnectionTokenClaims,
 ): Promise<string> => {
-  const signingKey = await requireSigningKey(
-    context,
-    createKeyNotConfiguredError,
-  );
+  const signingKey = await requireSigningKey(context);
 
   const issuedAtSeconds = Math.floor(
     context.now().getTime() / MILLISECONDS_PER_SECOND,
@@ -124,10 +129,7 @@ const getVerificationKey = async (
   if (context.connectionTokenVerificationKey)
     return context.connectionTokenVerificationKey;
 
-  const signingKey = await requireSigningKey(
-    context,
-    createKeyNotConfiguredError,
-  );
+  const signingKey = await requireSigningKey(context);
   const publicKey = createPublicKey(signingKey.privateKey);
   return async () => publicKey;
 };

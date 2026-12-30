@@ -379,8 +379,7 @@ export interface ApplicationContext {
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
   /**
    * The keys that verify the access tokens of the authentication service. Null
-   * in a host that signs its access tokens itself: the use cases verify with
-   * the public key of `signingKey`.
+   * in a host that accepts no access tokens.
    */
   readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
 }

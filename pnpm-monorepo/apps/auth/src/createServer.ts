@@ -158,7 +158,7 @@ export const createServer = async ({
         if (clientId)
           url.searchParams.set(
             "scope",
-            getOAuthResourceScope(getOAuthResourceOfClient(context, clientId)),
+            getOAuthResourceScope(getOAuthResourceOfClient(clientId)),
           );
         // Only the answer in the query
         url.searchParams.delete("response_mode");

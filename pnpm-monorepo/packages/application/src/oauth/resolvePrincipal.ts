@@ -72,7 +72,7 @@ export const resolvePrincipal = (
       grant.revokedAt ||
       grant.userId !== token.userId ||
       grant.clientId !== token.clientId ||
-      getOAuthResourceOfClient(context, grant.clientId) !== token.oauthResource
+      getOAuthResourceOfClient(grant.clientId) !== token.oauthResource
     )
       throw new InvalidTokenError("The grant of the access token is revoked");
 

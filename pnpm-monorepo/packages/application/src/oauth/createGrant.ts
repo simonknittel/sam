@@ -62,7 +62,7 @@ export const createGrant = (
   }: CreateGrantInput,
 ): Promise<{ readonly grantId: string }> =>
   withSpan(context, "createGrant", async () => {
-    const resource = getOAuthResourceOfClient(context, clientId);
+    const resource = getOAuthResourceOfClient(clientId);
     actor.requireClearance();
     requireOAuthResourceUse(actor, resource);
 

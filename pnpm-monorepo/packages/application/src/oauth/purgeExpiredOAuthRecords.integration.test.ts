@@ -28,12 +28,14 @@ let userId: string;
 let hashSequence = 0;
 
 const createGrant = async ({
-  createdAt,
-  revokedAt = null,
+  createdAt = minutesFromNow(-60),
+  ...data
 }: {
-  readonly createdAt: Date;
-  readonly revokedAt?: Date | null;
-}) =>
+  readonly userId?: string;
+  readonly createdAt?: Date;
+  readonly revokedAt?: Date;
+  readonly adminModeEnabledAt?: Date;
+} = {}) =>
   prisma.oAuthGrant.create({
     data: {
       ...CLIENT,
@@ -41,104 +43,85 @@ const createGrant = async ({
       clientName: "Client",
       redirectHost: "client.example.com",
       createdAt,
-      revokedAt,
+      ...data,
     },
   });
 
-const createCode = (
+const createRecord = (
   grantId: string,
-  { expiresAt, usedAt = null }: { expiresAt: Date; usedAt?: Date | null },
+  {
+    kind = OAuthProviderRecordKind.RefreshToken,
+    ...data
+  }: {
+    readonly kind?: OAuthProviderRecordKind;
+    readonly expiresAt: Date;
+    readonly consumedAt?: Date;
+  },
 ) =>
-  prisma.oAuthAuthorizationCode.create({
+  prisma.oAuthProviderRecord.create({
     data: {
-      ...CLIENT,
-      codeHash: `code-${hashSequence++}`,
-      redirectUri: "https://client.example.com/callback",
-      codeChallenge: "challenge",
-      userId,
+      idHash: `record-${hashSequence++}`,
+      kind,
+      payload: {},
       grantId,
-      expiresAt,
-      usedAt,
+      ...data,
     },
   });
 
-const createRefreshToken = (
-  grantId: string,
-  { expiresAt, usedAt = null }: { expiresAt: Date; usedAt?: Date | null },
-) =>
-  prisma.oAuthRefreshToken.create({
-    data: {
-      grantId,
-      tokenHash: `token-${hashSequence++}`,
-      expiresAt,
-      usedAt,
-    },
-  });
+const findGrantIds = async () =>
+  (await prisma.oAuthGrant.findMany({ select: { id: true } }))
+    .map(({ id }) => id)
+    .toSorted();
 
 beforeEach(async () => {
   await truncateAllTables();
   ({ id: userId } = await prisma.user.create({ data: {} }));
 });
 
-test("deletes expired codes, expired refresh tokens and grants without a token", async () => {
+test("deletes the expired records and the grants without a record", async () => {
   const connectedGrant = await createGrant({
     createdAt: new Date(TEST_NOW.getTime() - 40 * ONE_DAY_IN_MILLISECONDS),
   });
-  const redeemedCode = await createCode(connectedGrant.id, {
-    expiresAt: new Date(TEST_NOW.getTime() - 40 * ONE_DAY_IN_MILLISECONDS),
-    usedAt: new Date(TEST_NOW.getTime() - 40 * ONE_DAY_IN_MILLISECONDS),
-  });
-  await createRefreshToken(connectedGrant.id, {
+  await createRecord(connectedGrant.id, {
     expiresAt: minutesFromNow(-60),
-    usedAt: new Date(TEST_NOW.getTime() - 31 * ONE_DAY_IN_MILLISECONDS),
+    consumedAt: new Date(TEST_NOW.getTime() - 31 * ONE_DAY_IN_MILLISECONDS),
   });
-  const currentRefreshToken = await createRefreshToken(connectedGrant.id, {
+  const { idHash: usedTokenHash } = await createRecord(connectedGrant.id, {
+    expiresAt: minutesFromNow(60),
+    consumedAt: minutesFromNow(-60),
+  });
+  const { idHash: currentTokenHash } = await createRecord(connectedGrant.id, {
     expiresAt: new Date(TEST_NOW.getTime() + ONE_DAY_IN_MILLISECONDS),
   });
 
   // The client did not redeem the code
-  const abandonedGrant = await createGrant({ createdAt: minutesFromNow(-60) });
-  await createCode(abandonedGrant.id, { expiresAt: minutesFromNow(-50) });
-
-  const revokedGrant = await createGrant({
-    createdAt: minutesFromNow(-60),
-    revokedAt: minutesFromNow(-30),
-  });
-  await createCode(revokedGrant.id, {
+  const abandonedGrant = await createGrant();
+  await createRecord(abandonedGrant.id, {
+    kind: OAuthProviderRecordKind.AuthorizationCode,
     expiresAt: minutesFromNow(-50),
-    usedAt: minutesFromNow(-59),
   });
+
+  await createGrant({ revokedAt: minutesFromNow(-30) });
 
   // The user gave the consent a moment ago
   const pendingGrant = await createGrant({ createdAt: minutesFromNow(-1) });
-  const pendingCode = await createCode(pendingGrant.id, {
-    expiresAt: minutesFromNow(9),
-  });
 
   const { context, auditEvents } = createTestApplicationContext();
 
-  const output = await purgeExpiredOAuthRecords(context);
-
-  // 1 code and 1 refresh token
-  expect(output).toEqual({
+  expect(await purgeExpiredOAuthRecords(context)).toEqual({
     recordCount: 2,
     grantCount: 2,
     adminModeResetCount: 0,
   });
 
+  expect(await findGrantIds()).toEqual(
+    [connectedGrant.id, pendingGrant.id].toSorted(),
+  );
   expect(
-    (await prisma.oAuthGrant.findMany({ select: { id: true } }))
-      .map(({ id }) => id)
+    (await prisma.oAuthProviderRecord.findMany({ select: { idHash: true } }))
+      .map(({ idHash }) => idHash)
       .toSorted(),
-  ).toEqual([connectedGrant.id, pendingGrant.id].toSorted());
-  expect(
-    (await prisma.oAuthAuthorizationCode.findMany({ select: { id: true } }))
-      .map(({ id }) => id)
-      .toSorted(),
-  ).toEqual([redeemedCode.id, pendingCode.id].toSorted());
-  expect(
-    await prisma.oAuthRefreshToken.findMany({ select: { id: true } }),
-  ).toEqual([{ id: currentRefreshToken.id }]);
+  ).toEqual([usedTokenHash, currentTokenHash].toSorted());
   expect(auditEvents).toEqual([
     {
       type: AuditEventType.OAUTH_RECORDS_PURGED_V2,
@@ -148,22 +131,8 @@ test("deletes expired codes, expired refresh tokens and grants without a token",
   ]);
 });
 
-test("deletes the expired records of the authentication service, and keeps a grant with a valid record or with an entry in the system log", async () => {
-  const createRecord = (grantId: string, idHash: string, expiresAt: Date) =>
-    prisma.oAuthProviderRecord.create({
-      data: {
-        idHash,
-        kind: OAuthProviderRecordKind.RefreshToken,
-        payload: {},
-        grantId,
-        expiresAt,
-      },
-    });
-  const connectedGrant = await createGrant({ createdAt: minutesFromNow(-60) });
-  await createRecord(connectedGrant.id, "valid", minutesFromNow(60));
-  const unusedGrant = await createGrant({ createdAt: minutesFromNow(-60) });
-  await createRecord(unusedGrant.id, "expired", minutesFromNow(-1));
-  const activeGrant = await createGrant({ createdAt: minutesFromNow(-60) });
+test("keeps a grant without a record when the system log has an entry of it", async () => {
+  const activeGrant = await createGrant();
   await prisma.auditEvent.create({
     data: {
       type: AuditEventType.TASK_READ,
@@ -171,18 +140,12 @@ test("deletes the expired records of the authentication service, and keeps a gra
       oauthGrantId: activeGrant.id,
     },
   });
-  const { context } = createTestApplicationContext();
-
-  expect(await purgeExpiredOAuthRecords(context)).toMatchObject({
-    recordCount: 1,
-    grantCount: 1,
-  });
+  await createGrant();
 
   expect(
-    (await prisma.oAuthGrant.findMany({ select: { id: true } }))
-      .map(({ id }) => id)
-      .toSorted(),
-  ).toEqual([connectedGrant.id, activeGrant.id].toSorted());
+    await purgeExpiredOAuthRecords(createTestApplicationContext().context),
+  ).toMatchObject({ grantCount: 1 });
+  expect(await findGrantIds()).toEqual([activeGrant.id]);
 });
 
 test("turns off the admin mode of the grants of users who are not admins anymore", async () => {
@@ -190,18 +153,11 @@ test("turns off the admin mode of the grants of users who are not admins anymore
     data: { role: UserRole.ADMIN },
   });
   const createConnectedGrant = async (grantUserId: string) => {
-    const grant = await prisma.oAuthGrant.create({
-      data: {
-        ...CLIENT,
-        userId: grantUserId,
-        clientName: "Client",
-        redirectHost: "client.example.com",
-        createdAt: minutesFromNow(-60),
-        adminModeEnabledAt: minutesFromNow(-60),
-        adminModeEnabledById: grantUserId,
-      },
+    const grant = await createGrant({
+      userId: grantUserId,
+      adminModeEnabledAt: minutesFromNow(-60),
     });
-    await createRefreshToken(grant.id, {
+    await createRecord(grant.id, {
       expiresAt: new Date(TEST_NOW.getTime() + ONE_DAY_IN_MILLISECONDS),
     });
     return grant;

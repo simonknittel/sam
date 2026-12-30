@@ -28,7 +28,6 @@ export const revokeGrant = async (
       data: { revokedAt: context.now(), revokedById },
     });
 
-    await transaction.oAuthRefreshToken.deleteMany({ where: { grantId } });
     await transaction.oAuthProviderRecord.deleteMany({ where: { grantId } });
 
     return result;

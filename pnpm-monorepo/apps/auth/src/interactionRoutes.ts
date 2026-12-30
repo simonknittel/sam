@@ -124,7 +124,7 @@ export const registerInteractionRoutes = (
       interaction,
       clientId,
       redirectUri,
-      resource: getOAuthResourceOfClient(context, clientId),
+      resource: getOAuthResourceOfClient(clientId),
     };
   };
 

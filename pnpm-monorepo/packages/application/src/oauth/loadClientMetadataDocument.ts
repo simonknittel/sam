@@ -1,7 +1,7 @@
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { createClientMetadataDocumentSchema } from "./clientMetadataDocument.js";
-import { isPermittedRedirectUri } from "./matchRedirectUri.js";
+import { isPermittedRedirectUri } from "./permittedRedirectUri.js";
 
 export interface LoadedClientMetadataDocument {
   /**
