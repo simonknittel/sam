@@ -57,9 +57,7 @@ sequenceDiagram
   (RFC 8252 section 7.3). It gets the addresses of the authentication service
   and of the API service from SAM
   (`<SAM address>/api/remote-control-program/desktop-companion/configuration`),
-  and trusts only the hosts in this document. The installed versions that do not
-  read it sign in through the app, which has an OAuth login only for them
-  (`apps/app/src/modules/oauth`).
+  and trusts only the hosts in this document.
 
 All clients are public clients (`none`) with the authorization code grant, PKCE
 (`S256`) and refresh tokens.

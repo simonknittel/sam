@@ -266,8 +266,8 @@ export const env = createEnv({
     MEILISEARCH_DISABLE_MEANING: z.optional(z.enum(["1"])),
     /**
      * Base64-encoded PKCS#8 PEM of an ES256 (P-256) private key. It signs the
-     * embed tokens, the connection tokens of the Remote Control Program and the
-     * access tokens of the desktop companion. All are disabled if unset.
+     * embed tokens and the connection tokens of the Remote Control Program. Both
+     * are disabled if unset.
      * For the generation and the reason for one key per environment, see
      * docs/development/setup-local-machine.md.
      */

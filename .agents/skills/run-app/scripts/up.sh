@@ -140,10 +140,9 @@ EOF
   grep -q '^PUSHER_CHANNELS_PORT=' "$APP_ENV" \
     || printf '\nPUSHER_CHANNELS_PORT="%s"\n' "$SOKETI_PORT" >> "$APP_ENV"
 
-  # The issuer of the OAuth server and of the connection tokens of the relay
-  # service. Without it, the app defaults to port 3000, and an OAuth client
-  # (an MCP client, the desktop companion) refuses the metadata of a
-  # different slot, because its issuer is a different address.
+  # The issuer of the connection tokens of the relay service. Without it, the
+  # app defaults to port 3000, and the relay service of a different slot refuses
+  # the tokens, because their issuer is a different address.
   grep -q '^APP_BASE_URL=' "$APP_ENV" \
     || printf '\nAPP_BASE_URL="http://localhost:%s"\n' "$APP_PORT" >> "$APP_ENV"
 

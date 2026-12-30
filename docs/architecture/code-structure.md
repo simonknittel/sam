@@ -42,10 +42,9 @@ Six callers use the use cases of `application`: the Next.js app, the API service
 
 `apps/app/src/modules/<feature>/` holds the code of a feature: `queries/` (reads), `actions/` (server actions, the writes), `components/`, `utils/`. `apps/app/src/app/` holds the routes and the pages, which compose the modules.
 
-Three modules are adapters of the packages, not features:
+Two modules are adapters of the packages, not features:
 
 - `modules/application`: the composition root. It also maps the session to the actor of the use cases, and the typed errors to the responses of the app.
-- `modules/oauth`: the OAuth login for the installed versions of the desktop companion that do not know the [authentication service](./authentication-service.md#clients).
 - `modules/mcp-settings`: the app KI-Agenten.
 
 Each feature module has a thin wrapper per query or action: it builds the actor from the session, calls the use case, and does the app-specific parts (React `cache()`, `FormData` parsing, translations, `refresh()`, `forbidden()`).

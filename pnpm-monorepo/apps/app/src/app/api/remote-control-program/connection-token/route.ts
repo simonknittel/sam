@@ -6,126 +6,40 @@ import {
 } from "@/modules/application";
 import { requireAuthenticationApi } from "@/modules/auth/server";
 import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
-import { getLoginContext } from "@/modules/oauth/utils/getLoginContext";
 import {
-  authenticateDesktopCompanion,
-  InvalidTokenError,
-  issueDesktopCompanionConnectionToken,
   issueRuntimeConnectionToken,
   issueRuntimeConnectionTokenInputSchema,
-  SigningKeyUnavailableError,
 } from "@sam-monorepo/application";
-import {
-  REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH,
-  RUNTIME_CONNECTION_TOKEN_PATH,
-  type ConnectionTokenAnswer,
-} from "@sam-monorepo/domain";
+import { RUNTIME_CONNECTION_TOKEN_PATH } from "@sam-monorepo/domain";
 import { NextResponse } from "next/server";
 
-/** RFC 6750 section 2.1. The scheme is case-insensitive (RFC 9110). */
-const BEARER_TOKEN = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
-
-const readBody = async (request: Request) => {
-  const body: unknown = await request.json().catch(() => null);
-
-  return issueRuntimeConnectionTokenInputSchema.parse(body);
-};
-
-const tokenResponse = (answer: ConnectionTokenAnswer) =>
-  NextResponse.json(answer, { headers: { "cache-control": "no-store" } });
-
-/** RFC 6750 section 3 with the metadata URL of RFC 9728 section 5.1 */
-const bearerChallengeResponse = (
-  error: "invalid_request" | "invalid_token",
-  status: number,
-) =>
-  NextResponse.json(
-    { error },
-    {
-      status,
-      headers: {
-        "cache-control": "no-store",
-        "www-authenticate": `Bearer error="${error}", resource_metadata="${
-          new URL(
-            REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH,
-            getApplicationContext().urls.baseUrl,
-          ).href
-        }"`,
-      },
-    },
-  );
-
-/** The desktop companion: an access token of the Remote Control Program */
-const handleAccessTokenRequest = async (
-  request: Request,
-  authorization: string,
-) => {
-  const accessToken = BEARER_TOKEN.exec(authorization)?.[1];
-  if (!accessToken) return bearerChallengeResponse("invalid_request", 400);
-
-  try {
-    const context = getLoginContext();
-    // The token before the body: a request without a valid token gets 401
-    const principal = await authenticateDesktopCompanion(context, accessToken);
-
-    return tokenResponse(
-      await issueDesktopCompanionConnectionToken(
-        context,
-        principal,
-        await readBody(request),
-      ),
-    );
-  } catch (error) {
-    if (error instanceof InvalidTokenError)
-      return bearerChallengeResponse("invalid_token", 401);
-
-    if (error instanceof SigningKeyUnavailableError)
-      return NextResponse.json(
-        { error: "temporarily_unavailable" },
-        { status: 503, headers: { "cache-control": "no-store" } },
-      );
-
-    throw error;
-  }
-};
-
-/** The browser runtime: the session of the app */
-const handleSessionRequest = async (request: Request) => {
-  const authentication = await requireAuthenticationApi(
-    RUNTIME_CONNECTION_TOKEN_PATH,
-    "POST",
-  );
-
-  return tokenResponse(
-    await issueRuntimeConnectionToken(
-      getApplicationContext(),
-      await toActor(authentication.session),
-      await readBody(request),
-    ),
-  );
-};
-
 /**
- * A short-lived token for one connection of a runtime to the relay service
- * of the Remote Control Program. The runtime gets a token for each
- * connection and for each renewal. The body, the answer and the status codes
- * are in "Connection and tokens" of `docs/architecture/remote-control-program/README.md`.
- * A route handler and not a server action: its URL stays the same after a
- * deploy, thus a runtime that is open during a deploy continues to get
- * tokens.
+ * A short-lived token for one connection of the browser runtime to the relay
+ * service of the Remote Control Program, for the session of the app. The
+ * runtime gets a token for each connection and for each renewal. The body, the
+ * answer and the status codes are in "Connection and tokens" of
+ * `docs/architecture/remote-control-program/README.md`. An admin who assumes a
+ * user gets 403 (see `issueRuntimeConnectionToken()`).
  *
- * - With an `Authorization` header: only the Bearer access token of the
- *   desktop companion, never the session.
- * - Else the session of the browser runtime. 403 also for an admin who
- *   assumes a user (see `issueRuntimeConnectionToken()`).
+ * A route handler and not a server action: its URL stays the same after a
+ * deploy, thus a runtime that is open during a deploy continues to get tokens.
  */
 export async function POST(request: Request) {
   try {
-    const authorization = request.headers.get("authorization");
-    if (authorization !== null)
-      return await handleAccessTokenRequest(request, authorization);
+    const authentication = await requireAuthenticationApi(
+      RUNTIME_CONNECTION_TOKEN_PATH,
+      "POST",
+    );
+    const body: unknown = await request.json().catch(() => null);
 
-    return await handleSessionRequest(request);
+    return NextResponse.json(
+      await issueRuntimeConnectionToken(
+        getApplicationContext(),
+        await toActor(authentication.session),
+        issueRuntimeConnectionTokenInputSchema.parse(body),
+      ),
+      { headers: { "cache-control": "no-store" } },
+    );
   } catch (error) {
     if (isApplicationError(error))
       return mapApplicationErrorToRouteResponse(error);
