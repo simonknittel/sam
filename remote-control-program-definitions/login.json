@@ -1,6 +1,7 @@
 {
-  "configuration_path": "/api/remote-control-program/desktop-companion/configuration",
   "authorization_server_metadata_path": "/.well-known/oauth-authorization-server",
+  "resource_path": "/remote-control-program",
+  "connection_token_path": "/remote-control-program/connection-token",
   "scope": "remote_control_program",
   "client_id": "sam-desktop-companion",
   "redirect_uri": "http://127.0.0.1/callback"

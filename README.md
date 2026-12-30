@@ -34,5 +34,6 @@
 
 ## Documentation
 
+- [New member](./docs/user/new-member.md): the steps from the Discord account until a person can use SAM, and who does them
 - [Architecture](./docs/architecture/README.md): the systems, the structure of the code and the design of the features
 - [Development](./docs/development/README.md): the setup, the releases and the conventions of the work on the repository

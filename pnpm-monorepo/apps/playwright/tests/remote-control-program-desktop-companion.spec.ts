@@ -5,7 +5,6 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   DESKTOP_COMPANION_CLIENT_ID,
-  DESKTOP_COMPANION_CONFIGURATION_PATH,
   REMOTE_CONTROL_PROGRAM_SCOPE,
   RuntimeKind,
 } from "@sam-monorepo/domain";
@@ -198,7 +197,7 @@ const createAuthorizationUrl = (
 };
 
 test.describe("the login of the desktop companion", () => {
-  test("the program finds the services, signs in through Discord and the consent, and gets a connection token until its sign-out", async ({
+  test("the program signs in through Discord and the consent, and gets a connection token until its sign-out", async ({
     page,
     prisma,
     request,
@@ -207,15 +206,6 @@ test.describe("the login of the desktop companion", () => {
     const owner = await createCitizen(prisma, {
       handle: "companion-nutzer",
       permissionStrings: OWNER_PERMISSIONS,
-    });
-
-    const configurationResponse = await request.get(
-      DESKTOP_COMPANION_CONFIGURATION_PATH,
-    );
-    expect(await configurationResponse.json()).toEqual({
-      issuer: stack.authUrl,
-      resource: `${stack.apiUrl}/remote-control-program`,
-      connection_token_url: `${stack.apiUrl}/remote-control-program/connection-token`,
     });
 
     const listener = await startCallbackListener();

@@ -24,9 +24,10 @@ import {
 import {
   AUTHORIZATION_SERVER_METADATA_PATH,
   DESKTOP_COMPANION_CLIENT_ID,
-  DESKTOP_COMPANION_CONFIGURATION_PATH,
   DESKTOP_COMPANION_REDIRECT_URI,
   REMOTE_CONTROL_PROGRAM_SCOPE,
+  REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH,
+  REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
 } from "./desktopCompanionLogin.js";
 import {
   IP_ADDRESS_MARKER,
@@ -186,8 +187,10 @@ describe("the export of the shared definitions", () => {
   test("of the login of the desktop companion", async () => {
     await expect(
       toJson({
-        configuration_path: DESKTOP_COMPANION_CONFIGURATION_PATH,
         authorization_server_metadata_path: AUTHORIZATION_SERVER_METADATA_PATH,
+        resource_path: REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
+        connection_token_path:
+          REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH,
         scope: REMOTE_CONTROL_PROGRAM_SCOPE,
         client_id: DESKTOP_COMPANION_CLIENT_ID,
         redirect_uri: DESKTOP_COMPANION_REDIRECT_URI,
