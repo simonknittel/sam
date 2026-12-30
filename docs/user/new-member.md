@@ -43,21 +43,23 @@ sequenceDiagram
   Login->>Discord: Forward the browser
   Discord->>Person: Ask for the permission
   Person->>Discord: 4. Click "Autorisieren"
-  Discord->>Login: Profile, email address and membership
+  Discord->>Login: Send the profile, the email address and the membership
   Login->>Login: Check the membership and the email address
-  Login->>Person: Page "Account anlegen", because there is no account yet
-  Person->>Login: 5. Accept the privacy policy
-  Login->>Person: Email with a link
-  Person->>Login: 6. Open the link
-  Login->>Person: Page "Freigabe erforderlich" with the Discord ID
+  Login->>Person: Show the page "Account anlegen", because there is no account yet
+  Person->>Login: 5. Read the privacy policy and click "Akzeptieren"
+  Login->>Person: Send an email with a link
+  Person->>Login: 6. Open the link and click "Zu SAM"
+  Login->>Person: Show the page "Freigabe erforderlich" with the Discord ID
   Person->>HR: 7. Send the Discord ID and the handle
   HR->>SAM: 8. Make the citizen
-  HR->>SAM: 9. Confirm the handle and the Discord ID
+  HR->>SAM: 9. Enter and confirm the handle and the Discord ID
   SAM->>SAM: Connect the login with the citizen
   HR->>SAM: 10. Assign the roles
-  Person->>Login: 11. "Status prüfen"
-  Login->>SAM: Open SAM
-  SAM->>Person: 12. Welcome and "Erste Schritte"
+  Person->>Login: 11. Click "Status prüfen"
+  Login->>Person: Show the page "Alles erledigt"
+  Person->>SAM: Click "Zu SAM"
+  SAM->>Person: Show the welcome
+  Person->>SAM: 12. Follow "Erste Schritte"
 ```
 
 ## The steps
@@ -69,12 +71,12 @@ sequenceDiagram
 | 3 | New person | Start page of SAM | Click "Login". | Discord opens. |
 | 4 | New person | Page of Discord | Sign in to Discord if necessary, and click "Autorisieren". SAM gets the profile, the email address and the membership in the Discord server, but not the password. Discord asks at each login. The person can also change to a different Discord account there. | The page "Account anlegen" |
 | 5 | New person | Page "Account anlegen" | Read the privacy policy and click "Akzeptieren". | SAM makes the user and sends the email. |
-| 6 | New person | Own mailbox | Open the link in the email. It is valid for 24 hours. | The address is confirmed. |
+| 6 | New person | Own mailbox | Open the link in the email. It is valid for 24 hours. Then click "Zu SAM". | The address is confirmed, and the page "Freigabe erforderlich" opens. |
 | 7 | New person | Page "Freigabe erforderlich" | Send the Discord ID on this page and the own Star Citizen handle to HR. The link "Human Resources" shows the contacts. | HR can start. |
 | 8 | HR | SAM: menu "Neu" → "Citizen" | Make the citizen with the Spectrum ID. If the citizen exists already, SAM opens it. | A citizen without a handle and without roles |
 | 9 | HR | SAM: profile of the citizen → "Übersicht" | Open the history of "Handle", enter the value, and click "Bestätigen". Do the same for "Discord ID". | SAM connects the login with the citizen at once. |
 | 10 | HR | SAM: profile of the citizen → "Rollen" → "Bearbeiten" | Assign the roles. At least one role must have the permission "Anmelden" (`login;manage`). | The person has the clearance. |
-| 11 | New person | Page "Freigabe erforderlich" | Click "Status prüfen". A new login is not necessary. | The page "Alles erledigt" leads to SAM. |
+| 11 | New person | Page "Freigabe erforderlich" | Click "Status prüfen", and then "Zu SAM". A new login with Discord is not necessary. | SAM opens. |
 | 12 | New person | SAM: dashboard | Follow "Erste Schritte": events, fleet, notifications, profile. | The person can use SAM. |
 
 **Only HR gives the access.** Everybody can do the steps 1 to 6. Without a citizen that has the confirmed Discord ID and a role with "Anmelden", the person sees only the page "Freigabe erforderlich".
