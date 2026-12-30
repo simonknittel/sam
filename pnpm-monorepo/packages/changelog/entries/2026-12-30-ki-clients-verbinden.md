@@ -1,6 +1,6 @@
 ---
-key: 2026-12-29-ki-clients-verbinden
-date: 2026-12-29
+key: 2026-12-30-ki-clients-verbinden
+date: 2026-12-30
 title: KI-Clients neu verbinden
 kind: change
 apps:
