@@ -1,4 +1,3 @@
-import { getRequestActor } from "@/modules/application";
 import { TRow } from "@/modules/common/components/Table";
 import {
   TableTile,
@@ -6,12 +5,10 @@ import {
 } from "@/modules/common/components/TableTile";
 import { UserAgentCell } from "@/modules/common/components/UserAgentCell";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import type { OwnGrant } from "@sam-monorepo/application";
-import type { ToolCatalogGroup } from "@sam-monorepo/mcp";
+import type { McpToolGroup, OwnGrant } from "@sam-monorepo/api-contract";
 import clsx from "clsx";
 import { getMyOAuthGrants } from "../queries/getMyOAuthGrants";
 import { getGrantDisplayName } from "../utils/getGrantDisplayName";
-import { listGrantToolGroups } from "../utils/listGrantToolGroups";
 import { EditMcpToolsButton } from "./EditMcpToolsButton";
 import { OAuthGrantAdminModeSwitch } from "./OAuthGrantAdminModeSwitch";
 import { RenameOAuthGrantButton } from "./RenameOAuthGrantButton";
@@ -69,12 +66,7 @@ export const ConnectedClientsTile = async ({
   className,
   canManageAdminMode,
 }: Props) => {
-  const [grants, actor] = await Promise.all([
-    getMyOAuthGrants(),
-    getRequestActor(),
-  ]);
-  const toolGroups = listGrantToolGroups(actor, false);
-  const adminModeToolGroups = listGrantToolGroups(actor, true);
+  const { grants, toolGroups, adminModeToolGroups } = await getMyOAuthGrants();
 
   const columns = canManageAdminMode
     ? [...BASE_COLUMNS, ADMIN_MODE_COLUMN, ACTIONS_COLUMN]
@@ -105,7 +97,7 @@ export const ConnectedClientsTile = async ({
 
 interface ConnectedClientRowProps {
   readonly grant: OwnGrant;
-  readonly toolGroups: readonly ToolCatalogGroup[];
+  readonly toolGroups: readonly McpToolGroup[];
   readonly canManageAdminMode: boolean;
 }
 
@@ -149,6 +141,7 @@ const ConnectedClientRow = ({
           clientHost={grant.clientHost}
           toolGroups={toolGroups}
           disabledToolNames={grant.disabledToolNames}
+          disabledToolGroups={grant.disabledToolGroups}
         />
 
         <RevokeOAuthGrantButton

@@ -14,6 +14,7 @@ import { runCommand } from "./processes";
 import {
   apiImageTag,
   appImageTag,
+  authImageTag,
   collabImageTag,
   meilisearchContainerPort,
   meilisearchImage,
@@ -200,6 +201,7 @@ const globalSetup = async () => {
     for (const imageTag of [
       apiImageTag,
       appImageTag,
+      authImageTag,
       collabImageTag,
       relayImageTag,
     ])
@@ -210,13 +212,14 @@ const globalSetup = async () => {
     console.log("[stack] Skipping the image builds (PLAYWRIGHT_SKIP_BUILD=1)");
   } else {
     console.log(
-      "[stack] Building the images of the app, API, collab and relay…",
+      "[stack] Building the images of the app, API, login, collab and relay…",
     );
     // The app image gets no settings of the stack, thus the tests fail when
     // the build fixes a setting that the app must read at its start
     builds.push(
       buildImage("app", appImageTag),
       buildImage("api", apiImageTag),
+      buildImage("auth", authImageTag),
       buildImage("collab", collabImageTag),
       buildImage("relay", relayImageTag),
     );

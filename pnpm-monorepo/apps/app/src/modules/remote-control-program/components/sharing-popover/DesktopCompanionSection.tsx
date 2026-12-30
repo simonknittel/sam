@@ -1,7 +1,7 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
+import type { DesktopCompanionSignIn } from "@sam-monorepo/api-contract";
 import { DESKTOP_COMPANION_OPEN_URL } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
 import { FaDownload, FaGithub, FaUpRightFromSquare } from "react-icons/fa6";

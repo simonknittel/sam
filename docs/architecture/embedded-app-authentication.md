@@ -9,8 +9,8 @@ token with only the public key of SAM. Without the token, the app cannot
 identify the user, and each person who knows the URL can read its content.
 
 > [!IMPORTANT]
-> This is an interim solution. An OAuth 2.0 flow will replace it (see the
-> [OAuth design](./mcp-server.md#oauth-design) of SAM). The claims have the
+> This is an interim solution. An OAuth 2.0 flow will replace it (see
+> [Authentication service](./authentication-service.md)). The claims have the
 > usual names, so that most of your verification code can stay.
 
 ## Overview

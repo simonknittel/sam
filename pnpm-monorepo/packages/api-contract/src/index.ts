@@ -10,6 +10,17 @@ export {
   ValidationError,
 } from "./errors.js";
 export {
+  grantCustomNameSchema,
+  mcpToolNameSchema,
+  renameOwnGrantInputSchema,
+  revokeOwnGrantInputSchema,
+  setOwnGrantAdminModeInputSchema,
+  setOwnGrantToolGroupInputSchema,
+  setOwnGrantToolInputSchema,
+  type McpToolGroup,
+  type OwnGrant,
+} from "./mcpSettings/ownGrantSchemas.js";
+export {
   DEFAULT_PAGE_LIMIT,
   MAXIMUM_PAGE_LIMIT,
   PaginationErrorMessage,
@@ -29,3 +40,9 @@ export {
   type PenaltyEntryCitizenOutput,
   type PenaltyEntryOutput,
 } from "./penaltyPoints/penaltyEntrySchemas.js";
+export {
+  revokeOwnDesktopCompanionSignInInputSchema,
+  type DesktopCompanionSignIn,
+  type OwnDesktopCompanionSignIns,
+  type RevokeOwnDesktopCompanionSignInOutput,
+} from "./remoteControlProgram/desktopCompanionSignInSchemas.js";

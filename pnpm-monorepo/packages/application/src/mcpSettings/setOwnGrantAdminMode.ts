@@ -1,17 +1,12 @@
+import type { setOwnGrantAdminModeInputSchema } from "@sam-monorepo/api-contract";
 import { AuditEventType } from "@sam-monorepo/domain";
-import * as z from "zod";
+import type * as z from "zod";
 import { requireAdmin, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { requireMcpAccess } from "../mcpAccess.js";
-import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { getOwnMcpGrantWhere } from "./ownMcpGrant.js";
-
-export const setOwnGrantAdminModeInputSchema = z.object({
-  grant_id: idSchema,
-  enabled: z.boolean(),
-});
 
 export const setOwnGrantAdminMode = (
   context: ApplicationContext,

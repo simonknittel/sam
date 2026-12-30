@@ -10,15 +10,15 @@ database for each test case.
   (through testcontainers) and applies the Prisma migrations to a template
   database. It also starts one RustFS (S3) container, one Unleash (feature
   flags) container, one Soketi (realtime) container and one Meilisearch
-  (search) container, and builds the images of the app, API, collab and relay
-  from their Dockerfiles. The app image gets no settings of the stack,
+  (search) container, and builds the images of the app, API, login, collab and
+  relay from their Dockerfiles. The app image gets no settings of the stack,
   because the app reads its settings when it starts.
 - **Per worker** (`fixtures/test.ts`): each Playwright worker clones its own
-  database from the template. It also starts its own API container, its own
-  collab container, its own relay container (the relay service of the Remote
-  Control Program), its own Discord mock, its own server for the client documents of the MCP test
-  client (`fixtures/cimd-server.ts`) and its own app container. The app
-  container runs like on the server: with a read-only file system, and with
+  database from the template. It also starts its own collab container, its own
+  relay container (the relay service of the Remote Control Program), its own
+  two Discord mocks (the bot and the login), and its own containers of the
+  app, the API service and the authentication service. These three
+  containers run like on the server: with a read-only file system, and with
   the internal addresses of the services (see `InternalHost` in
   `setup/stack.ts`). It gets only the settings of `setup/stack.ts`, not the
   developer `.env`.
@@ -43,19 +43,18 @@ database for each test case.
   session cookie — no OAuth flow is involved. Users come from
   `createCitizen()`, which creates the User, the Discord account, the
   Citizen, the role and the permissions in the form that the session
-  callback expects. The MCP tests connect a client with the real OAuth flow
-  (`authorizeMcpClient()` and `connectMcpClient()`, see `fixtures/oauth.ts` and
-  `fixtures/mcp-client.ts`).
+  callback expects. The MCP tests connect a client without the pages of the
+  authentication service (`authorizeMcpClient()` and `connectMcpClient()`, see
+  `fixtures/oauth.ts` and `fixtures/mcp-client.ts`): they make the grant and
+  sign the access token themselves. The real login has its own tests in
+  `apps/auth`, and one test of the desktop companion goes through its pages.
   Their users come from `createMcpCitizen()`, which adds the permission
-  `mcp;use` that the MCP server requires. The tests of the desktop
-  companion log in with `authorizeDesktopCompanion()` in the same way.
-  Their assertions never print a token: compare the status and the error of
-  a token response, not the response.
+  `mcp;use` that the MCP server requires. The assertions never print a token.
 
 ## Run the tests
 
 ```bash
-pnpm test                          # full suite (builds the app, API, collab and relay images)
+pnpm test                          # full suite (builds the app, API, login, collab and relay images)
 PLAYWRIGHT_SKIP_BUILD=1 pnpm test  # reuse the previous images
 pnpm exec playwright test tests/wiki-snapshots.spec.ts # single file
 ```
@@ -70,8 +69,8 @@ suite in 4 shards on 4 runners and merges their reports into one HTML report.
 Requirements: Docker runs and is logged in to `dhi.io` (see the
 [requirements of the local machine](../../../docs/development/setup-local-machine.md#requirements)),
 and the Playwright browsers are installed
-(`pnpm exec playwright install chromium`). The app containers use the host
-network: Docker on Linux, or Docker Desktop with host networking turned on.
+(`pnpm exec playwright install chromium`). The containers of the app and of
+the two services use the host network: Docker on Linux, or Docker Desktop with host networking turned on.
 
 The suite is fully independent of the dev stack (`compose.yml`) — both can
 run at the same time. To see the logs of the containers (for example of

@@ -4,9 +4,14 @@ import {
   CAPABILITY_CATALOG,
   CONNECTOR_CATALOG,
   ConnectorId,
+  DESKTOP_COMPANION_CLIENT_ID,
+  DESKTOP_COMPANION_CONFIGURATION_PATH,
+  REMOTE_CONTROL_PROGRAM_SCOPE,
   RuntimeKind,
 } from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createCitizen, MCP_USE_PERMISSION } from "../fixtures/factories";
 import { clickUntilVisible } from "../fixtures/interactions";
 import {
@@ -14,15 +19,7 @@ import {
   LOG_ANALYZER_PERMISSIONS,
 } from "../fixtures/log-analyzer";
 import { modernMcpRequest, postMcpEndpoint } from "../fixtures/mcp-client";
-import {
-  buildAuthorizationUrl,
-  createPkcePair,
-  createState,
-  getDesktopCompanionClientId,
-  readRemoteControlProgramMetadata,
-  REMOTE_CONTROL_PROGRAM_SCOPE,
-  requestConnectionTokenWithAccessToken,
-} from "../fixtures/oauth";
+import { requestConnectionToken } from "../fixtures/oauth";
 import {
   REMOTE_CONTROL_PROGRAM_PERMISSION,
   sharingPopoverSection,
@@ -38,6 +35,7 @@ import {
   setUnleashFlag,
   UNLEASH_FLAG,
 } from "../fixtures/unleash";
+import type { ServiceUrls } from "../setup/stack";
 
 /**
  * The desktop companion in SAM: its OAuth login up to a connection token,
@@ -52,9 +50,6 @@ const OWNER_PERMISSIONS = [
   REMOTE_CONTROL_PROGRAM_PERMISSION,
   MCP_USE_PERMISSION,
 ];
-
-const NO_PERMISSION_TEXT =
-  "Du hast keine Berechtigung, das Remote Control Program zu nutzen";
 
 /** The sub-tab of the desktop companion, after the read of the data of the server */
 const showDesktopCompanionSection = async (page: Page) => {
@@ -162,161 +157,137 @@ const WITHOUT_FLAG_TEXT = /Es befindet sich eine Desktop-App in der Beta/;
 const signInItems = (section: Locator) =>
   section.getByRole("region", { name: "Anmeldungen" }).getByRole("listitem");
 
-test.describe("the OAuth login of the desktop companion", () => {
-  test("the metadata names the resource of the Remote Control Program and the document of the desktop companion", async ({
-    request,
-  }) => {
-    const { issuer, resource } =
-      await readRemoteControlProgramMetadata(request);
-    expect(resource).toBe(new URL("/api/remote-control-program", issuer).href);
-
-    const serverResponse = await request.get(
-      "/.well-known/oauth-authorization-server",
-    );
-    expect(await serverResponse.json()).toMatchObject({
-      scopes_supported: ["mcp", REMOTE_CONTROL_PROGRAM_SCOPE],
-    });
-
-    const clientId = getDesktopCompanionClientId(issuer);
-    const documentResponse = await request.get(new URL(clientId).pathname);
-    expect(documentResponse.status()).toBe(200);
-    expect(await documentResponse.json()).toMatchObject({
-      client_id: clientId,
-      client_name: "SAM Desktop Companion",
-      redirect_uris: ["http://127.0.0.1/callback"],
-      token_endpoint_auth_method: "none",
-      grant_types: ["authorization_code", "refresh_token"],
-    });
+/** Like the program: a listener on a random port for the answer in the browser */
+const startCallbackListener = async () => {
+  const server = createServer((_request, response) => {
+    response.end("The program has the answer");
   });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
 
-  test("the desktop companion signs in on the consent page and gets connection tokens until its log-out", async ({
+  return {
+    callbackUrl: `http://127.0.0.1:${port}/callback`,
+    close: () => server.close(),
+  };
+};
+
+const STATE = "state-of-the-program";
+
+/** RFC 7636 appendix B */
+const CODE_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CODE_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+/** The program opens this page in the browser of the user */
+const createAuthorizationUrl = (
+  { authUrl, apiUrl }: ServiceUrls,
+  callbackUrl: string,
+) => {
+  const url = new URL("/authorize", authUrl);
+  url.search = new URLSearchParams({
+    response_type: "code",
+    client_id: DESKTOP_COMPANION_CLIENT_ID,
+    redirect_uri: callbackUrl,
+    code_challenge: CODE_CHALLENGE,
+    code_challenge_method: "S256",
+    state: STATE,
+    scope: REMOTE_CONTROL_PROGRAM_SCOPE,
+    resource: `${apiUrl}/remote-control-program`,
+  }).toString();
+
+  return url.href;
+};
+
+test.describe("the login of the desktop companion", () => {
+  test("the program finds the services, signs in through Discord and the consent, and gets a connection token until its sign-out", async ({
     page,
     prisma,
     request,
-    authorizeDesktopCompanion,
+    stack,
   }) => {
     const owner = await createCitizen(prisma, {
       handle: "companion-nutzer",
       permissionStrings: OWNER_PERMISSIONS,
     });
 
-    const authorization = await authorizeDesktopCompanion(owner.user, {
-      beforeApprove: async (consentPage) => {
-        await expect(
-          consentPage.getByText("SAM Desktop Companion", { exact: true }),
-        ).toBeVisible();
-        await expect(
-          consentPage.getByText(
-            "sich als Runtime mit dem Remote Control Program verbinden",
-          ),
-        ).toBeVisible();
-        await expect(
-          consentPage.getByRole("button", { name: "Tools auswählen" }),
-        ).toHaveCount(0);
+    const configurationResponse = await request.get(
+      DESKTOP_COMPANION_CONFIGURATION_PATH,
+    );
+    expect(await configurationResponse.json()).toEqual({
+      issuer: stack.authUrl,
+      resource: `${stack.apiUrl}/remote-control-program`,
+      connection_token_url: `${stack.apiUrl}/remote-control-program/connection-token`,
+    });
+
+    const listener = await startCallbackListener();
+    await page.goto(createAuthorizationUrl(stack, listener.callbackUrl));
+    await page.getByRole("link", { name: "companion-nutzer" }).click();
+    await expect(
+      page.getByText("SAM Desktop Companion", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Du bist als companion-nutzer angemeldet"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Erlauben" }).click();
+
+    await page.waitForURL((url) => url.href.startsWith(listener.callbackUrl));
+    listener.close();
+    const answer = new URL(page.url()).searchParams;
+    expect(answer.get("state")).toBe(STATE);
+    expect(answer.get("iss")).toBe(stack.authUrl);
+
+    const tokenResponse = await request.post(`${stack.authUrl}/token`, {
+      form: {
+        grant_type: "authorization_code",
+        client_id: DESKTOP_COMPANION_CLIENT_ID,
+        redirect_uri: listener.callbackUrl,
+        code: answer.get("code") ?? "",
+        code_verifier: CODE_VERIFIER,
       },
     });
-    expect(authorization.tokenResponse.scope).toBe(
-      REMOTE_CONTROL_PROGRAM_SCOPE,
-    );
+    expect(tokenResponse.status()).toBe(200);
+    const tokens = (await tokenResponse.json()) as {
+      access_token: string;
+      refresh_token: string;
+    };
 
-    /** The token of the Remote Control Program does not work on the MCP endpoint */
-    const mcpResponse = await postMcpEndpoint(
+    const connection = await requestConnectionToken(
       request,
-      modernMcpRequest("tools/list"),
-      authorization.accessToken,
-    );
-    expect(mcpResponse.status()).toBe(401);
-
-    const connection = await requestConnectionTokenWithAccessToken(
-      request,
-      authorization.accessToken,
+      stack,
+      tokens.access_token,
       RUNTIME_ID,
     );
     expect(connection.status).toBe(200);
     // Single fields, thus a failure does not print the token
-    expect(Object.keys(connection.body ?? {}).toSorted()).toEqual([
-      "citizen_id",
-      "relay_url",
-      "token",
-    ]);
-    expect(connection.body?.citizen_id).toEqual(expect.any(String));
+    expect(connection.body?.citizen_id).toBe(owner.entity.id);
     expect(connection.body?.relay_url).toMatch(/^wss?:\/\//);
 
-    /** The app KI-Agenten lists only the clients of the MCP server */
-    await page.goto("/app/ai-agents/clients");
-    await expect(
-      page
-        .locator("#main-content")
-        .getByText("Du hast noch keinen Client verbunden."),
-    ).toBeVisible();
-
-    /** The log-out of the program revokes the grant */
-    expect(await authorization.revoke(authorization.refreshToken)).toBe(200);
-    const connectionAfterLogOut = await requestConnectionTokenWithAccessToken(
+    /** The token does not work on the MCP endpoint */
+    const mcpResponse = await postMcpEndpoint(
       request,
-      authorization.accessToken,
+      stack,
+      modernMcpRequest("tools/list"),
+      tokens.access_token,
+    );
+    expect(mcpResponse.status()).toBe(401);
+
+    /** The sign-out of the program ends the connection */
+    const revocation = await request.post(`${stack.authUrl}/revoke`, {
+      form: {
+        client_id: DESKTOP_COMPANION_CLIENT_ID,
+        token: tokens.refresh_token,
+      },
+    });
+    expect(revocation.status()).toBe(200);
+    const connectionAfterSignOut = await requestConnectionToken(
+      request,
+      stack,
+      tokens.access_token,
       RUNTIME_ID,
     );
-    expect(connectionAfterLogOut.status).toBe(401);
-    expect(connectionAfterLogOut.wwwAuthenticate).toContain(
+    expect(connectionAfterSignOut.status).toBe(401);
+    expect(connectionAfterSignOut.wwwAuthenticate).toContain(
       'error="invalid_token"',
     );
-    // The route checks the token before the body
-    expect(
-      (
-        await requestConnectionTokenWithAccessToken(
-          request,
-          authorization.accessToken,
-          "not-a-runtime-id",
-        )
-      ).status,
-    ).toBe(401);
-    const refresh = await authorization.refresh(authorization.refreshToken);
-    expect(refresh.error).toBe("invalid_grant");
-  });
-
-  test("the consent needs remoteControlProgram;use, and an MCP client cannot get the resource", async ({
-    page,
-    prisma,
-    request,
-    signIn,
-    stack,
-    cimdServer,
-  }) => {
-    const { issuer, resource } =
-      await readRemoteControlProgramMetadata(request);
-    const consentUrl = (clientId: string) =>
-      buildAuthorizationUrl(stack.baseURL, {
-        clientId,
-        codeChallenge: createPkcePair().challenge,
-        state: createState(),
-        resource,
-        scope: REMOTE_CONTROL_PROGRAM_SCOPE,
-      });
-    const allowButton = page.getByRole("button", { name: "Erlauben" });
-
-    const mcpUser = await createCitizen(prisma, {
-      handle: "companion-ohne-zugang",
-      permissionStrings: [MCP_USE_PERMISSION],
-    });
-    await signIn(mcpUser.user);
-    await page.goto(consentUrl(getDesktopCompanionClientId(issuer)));
-    await expect(page.getByText(NO_PERMISSION_TEXT)).toBeVisible();
-    await expect(allowButton).toHaveCount(0);
-
-    const owner = await createCitizen(prisma, {
-      handle: "companion-mcp-client",
-      permissionStrings: OWNER_PERMISSIONS,
-    });
-    await signIn(owner.user);
-    await page.goto(consentUrl(cimdServer.clientId));
-    await expect(
-      page.getByText(
-        "Die Anfrage der Anwendung ist ungültig: The client cannot get tokens for this resource",
-      ),
-    ).toBeVisible();
-    await expect(allowButton).toHaveCount(0);
-    expect(await prisma.oAuthGrant.count()).toBe(0);
   });
 });
 
@@ -326,6 +297,7 @@ test.describe("the sub-tab of the desktop companion", () => {
     prisma,
     request,
     signIn,
+    stack,
     authorizeDesktopCompanion,
   }) => {
     const owner = await createCitizen(prisma, {
@@ -380,8 +352,9 @@ test.describe("the sub-tab of the desktop companion", () => {
       signedInSection.getByRole("heading", { name: "Anmeldungen" }),
     ).toHaveCount(0);
 
-    const connection = await requestConnectionTokenWithAccessToken(
+    const connection = await requestConnectionToken(
       request,
+      stack,
       authorization.accessToken,
       RUNTIME_ID,
     );

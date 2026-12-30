@@ -1,5 +1,4 @@
 import { Tile } from "@/modules/common/components/Tile";
-import { CLAUDE_PLUGIN_ARCHIVE_FILE_NAME } from "@/modules/mcp-settings/utils/agentFileUrls";
 import {
   CLAUDE_MARKETPLACE_NAME,
   CLAUDE_PLUGIN_ID,
@@ -57,9 +56,9 @@ export const ClaudePluginTile = ({
           </li>
           <li>
             Gib in Claude Code &bdquo;/mcp&ldquo; ein, wähle &bdquo;
-            {CLAUDE_PLUGIN_MCP_SERVER_LABEL}&ldquo; und melde dich an.
+            {CLAUDE_PLUGIN_MCP_SERVER_LABEL}&ldquo; und starte die Anmeldung.
           </li>
-          <li>Erlaube den Zugriff in SAM.</li>
+          <li>Melde dich im Browser mit Discord an und erlaube den Zugriff.</li>
         </ClientSteps>
 
         <ClientSteps
@@ -69,10 +68,7 @@ export const ClaudePluginTile = ({
           <li>
             Lade das Plugin herunter:
             <div className="mt-1">
-              <DownloadLink
-                href={pluginArchiveUrl}
-                fileName={CLAUDE_PLUGIN_ARCHIVE_FILE_NAME}
-              />
+              <DownloadLink url={pluginArchiveUrl} />
             </div>
           </li>
           <li>
@@ -81,7 +77,8 @@ export const ClaudePluginTile = ({
             plugin&ldquo; und wähle die Datei.
           </li>
           <li>
-            Verbinde den Connector des Plugins und erlaube den Zugriff in SAM.
+            Verbinde den Connector des Plugins, melde dich mit Discord an und
+            erlaube den Zugriff.
           </li>
         </ClientSteps>
       </div>

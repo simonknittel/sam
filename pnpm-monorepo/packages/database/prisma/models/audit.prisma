@@ -1,11 +1,14 @@
 model AuditEvent {
-  id              String   @id @default(cuid(2))
-  createdAt       DateTime @default(now()) @db.Timestamptz(3)
-  createdBy       User?    @relation("createdBy", fields: [createdById], references: [id])
+  id              String      @id @default(cuid(2))
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  createdBy       User?       @relation("createdBy", fields: [createdById], references: [id])
   createdById     String?
   type            String
   data            Json
-  triggeredViaMcp Boolean  @default(false)
+  triggeredViaMcp Boolean     @default(false)
+  /// The connected client that did the action. NULL for the app.
+  oauthGrant      OAuthGrant? @relation(fields: [oauthGrantId], references: [id], onDelete: SetNull)
+  oauthGrantId    String?
 
   // The system log always sorts by (createdAt, id) and optionally narrows by
   // type and/or creator, so both filters are indexed together with the full
@@ -17,4 +20,5 @@ model AuditEvent {
   // Almost all events are not through the MCP server, thus only the filter for
   // the MCP events needs an index. The other filter uses the (createdAt, id) index.
   @@index([createdAt, id], map: "AuditEvent_triggeredViaMcp_createdAt_id_idx", where: { triggeredViaMcp: true })
+  @@index([oauthGrantId, createdAt, id], where: { oauthGrantId: { not: null } })
 }

@@ -1,342 +1,119 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import type { User } from "@sam-monorepo/database/client";
-import type { ConnectionTokenAnswer } from "@sam-monorepo/domain";
-import { createHash, randomBytes } from "node:crypto";
-import type { CimdServer } from "./cimd-server";
-import { waitForAppShellHydration } from "./interactions";
+import type { APIRequestContext } from "@playwright/test";
+import {
+  OAuthProviderRecordKind,
+  type PrismaClient,
+  type User,
+} from "@sam-monorepo/database/client";
+import {
+  DESKTOP_COMPANION_CLIENT_ID,
+  REMOTE_CONTROL_PROGRAM_SCOPE,
+  type ConnectionTokenAnswer,
+} from "@sam-monorepo/domain";
+import { calculateJwkThumbprint, exportJWK, SignJWT } from "jose";
+import { createPrivateKey, createPublicKey, randomUUID } from "node:crypto";
+import { authSigningKey, type ServiceUrls } from "../setup/stack";
 
 /**
- * The client document registers the URI without a port. Nothing listens on the
- * port: the test answers the navigation of the browser itself (see
- * interceptAuthorizationResponse). The document of the desktop companion
- * registers the same URI.
+ * The connections of the OAuth clients. The login itself has its own tests with
+ * real requests (apps/auth), and one test here goes through the pages of the
+ * authentication service
+ * (tests/remote-control-program-desktop-companion.spec.ts). The other tests
+ * need only a connected client, thus these helpers make the grant and the
+ * access token as the authentication service does.
  */
-export const MCP_CALLBACK_URL = "http://127.0.0.1:47613/callback";
 
-export const MCP_SCOPE = "mcp";
+export const MCP_CLIENT_HOST = "client.example.com";
+export const MCP_CLIENT_NAME = "Playwright MCP Client";
 
-export const REMOTE_CONTROL_PROGRAM_SCOPE = "remote_control_program";
+const ONE_HOUR_IN_SECONDS = 60 * 60;
 
-export const REMOTE_CONTROL_PROGRAM_METADATA_PATH =
-  "/.well-known/oauth-protected-resource/api/remote-control-program";
+const CHROME_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
-/** The app knows the client document of the desktop companion without a fetch */
-export const getDesktopCompanionClientId = (issuer: string) =>
-  new URL(
-    "/api/remote-control-program/desktop-companion/client-metadata.json",
-    issuer,
-  ).href;
-
-const CALLBACK_ORIGIN = new URL(MCP_CALLBACK_URL).origin;
-
-/** RFC 7636 section 4.1: 32 random bytes give a verifier of 43 characters */
-const PKCE_VERIFIER_BYTE_COUNT = 32;
-
-const STATE_BYTE_COUNT = 16;
-
-export interface PkcePair {
-  readonly verifier: string;
-  readonly challenge: string;
-}
-
-export const createPkcePair = (): PkcePair => {
-  const verifier = randomBytes(PKCE_VERIFIER_BYTE_COUNT).toString("base64url");
-
-  return {
-    verifier,
-    challenge: createHash("sha256").update(verifier).digest("base64url"),
-  };
-};
-
-export const createState = () =>
-  randomBytes(STATE_BYTE_COUNT).toString("base64url");
-
-export interface McpServerMetadata {
-  /** Also the `iss` of the authorization responses */
-  readonly issuer: string;
-  /** Also the audience of the tokens */
-  readonly resource: string;
-}
-
-/** The tests take both values from the metadata (RFC 9728), like a client */
-export const readMcpServerMetadata = (request: APIRequestContext) =>
-  readProtectedResourceMetadata(
-    request,
-    "/.well-known/oauth-protected-resource/api/mcp",
-  );
-
-/** See `readMcpServerMetadata()` */
-export const readRemoteControlProgramMetadata = (request: APIRequestContext) =>
-  readProtectedResourceMetadata(request, REMOTE_CONTROL_PROGRAM_METADATA_PATH);
-
-const readProtectedResourceMetadata = async (
-  request: APIRequestContext,
-  path: string,
-): Promise<McpServerMetadata> => {
-  const response = await request.get(path);
-  expect(response.status()).toBe(200);
-
-  const metadata = (await response.json()) as {
-    resource: string;
-    authorization_servers: string[];
-  };
-  const [issuer] = metadata.authorization_servers;
-  if (!issuer) throw new Error("The protected resource metadata has no issuer");
-
-  return { issuer, resource: metadata.resource };
-};
-
-export interface AuthorizationRequest {
+interface OAuthClient {
   readonly clientId: string;
-  readonly redirectUri?: string;
-  readonly codeChallenge: string;
-  readonly codeChallengeMethod?: string;
-  readonly state: string;
-  readonly resource: string;
-  readonly scope?: string;
+  readonly clientName: string;
+  readonly redirectHost: string;
+  readonly scope: string;
+  readonly resourcePath: string;
 }
 
-export const buildAuthorizationUrl = (
-  baseUrl: string,
-  {
-    clientId,
-    redirectUri = MCP_CALLBACK_URL,
-    codeChallenge,
-    codeChallengeMethod = "S256",
-    state,
-    resource,
-    scope = MCP_SCOPE,
-  }: AuthorizationRequest,
+export const MCP_CLIENT: OAuthClient = {
+  clientId: `https://${MCP_CLIENT_HOST}/oauth/metadata.json`,
+  clientName: MCP_CLIENT_NAME,
+  redirectHost: "localhost",
+  scope: "mcp",
+  resourcePath: "/mcp",
+};
+
+export const DESKTOP_COMPANION_CLIENT: OAuthClient = {
+  clientId: DESKTOP_COMPANION_CLIENT_ID,
+  clientName: "SAM Desktop Companion",
+  redirectHost: "127.0.0.1",
+  scope: REMOTE_CONTROL_PROGRAM_SCOPE,
+  resourcePath: "/remote-control-program",
+};
+
+export interface ClientConnection {
+  readonly grantId: string;
+  readonly accessToken: string;
+}
+
+const signAccessToken = async (
+  { apiUrl, authUrl }: ServiceUrls,
+  { clientId, scope, resourcePath }: OAuthClient,
+  { grantId, userId }: { readonly grantId: string; readonly userId: string },
 ) => {
-  const url = new URL("/app/oauth/authorize", baseUrl);
-  url.search = new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    code_challenge: codeChallenge,
-    code_challenge_method: codeChallengeMethod,
-    state,
-    scope,
-    resource,
-  }).toString();
-
-  return url.href;
-};
-
-const isCallbackUrl = (url: URL) => url.origin === CALLBACK_ORIGIN;
-
-/** Call it before the navigation to the consent page. */
-export const interceptAuthorizationResponse = (page: Page) =>
-  page.route(isCallbackUrl, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/plain",
-      body: "Authorization response received",
-    }),
+  const privateKey = createPrivateKey(
+    Buffer.from(authSigningKey, "base64").toString("utf8"),
+  );
+  const keyId = await calculateJwkThumbprint(
+    await exportJWK(createPublicKey(privateKey)),
   );
 
-export const waitForAuthorizationResponse = async (page: Page) => {
-  await page.waitForURL(isCallbackUrl);
-
-  return new URL(page.url()).searchParams;
+  return new SignJWT({ client_id: clientId, scope, grant_id: grantId })
+    .setProtectedHeader({ alg: "ES256", kid: keyId, typ: "at+jwt" })
+    .setIssuer(authUrl)
+    .setAudience(new URL(resourcePath, apiUrl).href)
+    .setSubject(userId)
+    .setJti(randomUUID())
+    .setIssuedAt()
+    .setExpirationTime(`${ONE_HOUR_IN_SECONDS}s`)
+    .sign(privateKey);
 };
 
-export interface McpTokens {
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  readonly tokenType: string;
-  readonly expiresIn: number;
-  readonly scope: string;
-}
-
-/**
- * The answer of the token endpoint. Assert `status` and `error` only: a
- * failed assertion prints the received value, and `tokens` holds secrets.
- */
-export interface TokenEndpointResult {
-  readonly status: number;
-  readonly error: string | null;
-  readonly tokens: McpTokens | null;
-}
-
-/** No value of the response gets into the error message. */
-const parseTokens = (body: Record<string, unknown>): McpTokens => {
-  const {
-    access_token: accessToken,
-    refresh_token: refreshToken,
-    token_type: tokenType,
-    expires_in: expiresIn,
-    scope,
-  } = body;
-
-  if (
-    typeof accessToken !== "string" ||
-    typeof refreshToken !== "string" ||
-    typeof tokenType !== "string" ||
-    typeof expiresIn !== "number" ||
-    typeof scope !== "string"
-  )
-    throw new Error(
-      `The token response is not valid. Its keys: ${Object.keys(body).join(", ")}`,
-    );
-
-  return { accessToken, refreshToken, tokenType, expiresIn, scope };
-};
-
-export const postTokenEndpoint = async (
-  request: APIRequestContext,
-  fields: Readonly<Record<string, string>>,
-): Promise<TokenEndpointResult> => {
-  const response = await request.post("/api/oauth/token", { form: fields });
-  const body = (await response.json()) as Record<string, unknown>;
-
-  if (!response.ok())
-    return {
-      status: response.status(),
-      error: typeof body.error === "string" ? body.error : null,
-      tokens: null,
-    };
-
-  return { status: response.status(), error: null, tokens: parseTokens(body) };
-};
-
-/** Also the authorization of the desktop companion */
-export interface McpAuthorization {
-  readonly clientId: string;
-  readonly metadata: McpServerMetadata;
-  readonly authorizationResponse: URLSearchParams;
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  readonly tokenResponse: McpTokens;
-  readonly refresh: (refreshToken: string) => Promise<TokenEndpointResult>;
-  readonly revoke: (token: string) => Promise<number>;
-}
-
-export interface AuthorizeDesktopCompanionOptions {
-  readonly page: Page;
-  readonly request: APIRequestContext;
-  readonly baseUrl: string;
-  readonly signIn: (user: Pick<User, "id">) => Promise<void>;
-  readonly user: Pick<User, "id">;
-  readonly beforeApprove?: (page: Page) => Promise<void>;
-}
-
-export interface AuthorizeMcpClientOptions extends AuthorizeDesktopCompanionOptions {
-  readonly cimdServer: CimdServer;
-}
-
-interface AuthorizeClientOptions extends AuthorizeDesktopCompanionOptions {
-  readonly metadata: McpServerMetadata;
-  readonly clientId: string;
-  readonly scope: string;
-}
-
-/** Signs the user in (and replaces the session of an earlier user). */
-export const authorizeMcpClient = async ({
-  cimdServer,
-  ...options
-}: AuthorizeMcpClientOptions): Promise<McpAuthorization> =>
-  authorizeClient({
-    ...options,
-    metadata: await readMcpServerMetadata(options.request),
-    clientId: cimdServer.clientId,
-    scope: MCP_SCOPE,
-  });
-
-/**
- * The login of the desktop companion, like the program does it. Signs the
- * user in (and replaces the session of an earlier user).
- */
-export const authorizeDesktopCompanion = async (
-  options: AuthorizeDesktopCompanionOptions,
-): Promise<McpAuthorization> => {
-  const metadata = await readRemoteControlProgramMetadata(options.request);
-
-  return authorizeClient({
-    ...options,
-    metadata,
-    clientId: getDesktopCompanionClientId(metadata.issuer),
-    scope: REMOTE_CONTROL_PROGRAM_SCOPE,
-  });
-};
-
-const authorizeClient = async ({
-  page,
-  request,
-  baseUrl,
-  signIn,
-  user,
-  beforeApprove,
-  metadata,
-  clientId,
-  scope,
-}: AuthorizeClientOptions): Promise<McpAuthorization> => {
-  const pkce = createPkcePair();
-  const state = createState();
-
-  await signIn(user);
-  await interceptAuthorizationResponse(page);
-  await page.goto(
-    buildAuthorizationUrl(baseUrl, {
+/** Connects the client to the user, as the consent and the first token do */
+export const connectClient = async (
+  prisma: PrismaClient,
+  urls: ServiceUrls,
+  { id: userId }: Pick<User, "id">,
+  client: OAuthClient,
+): Promise<ClientConnection> => {
+  const { clientId, clientName, redirectHost, scope, resourcePath } = client;
+  const { id: grantId } = await prisma.oAuthGrant.create({
+    data: {
+      userId,
       clientId,
-      codeChallenge: pkce.challenge,
-      state,
-      resource: metadata.resource,
+      clientName,
+      redirectHost,
+      userAgent: CHROME_USER_AGENT,
       scope,
-    }),
-  );
-
-  const allowButton = page.getByRole("button", { name: "Erlauben" });
-  await expect(allowButton).toBeVisible();
-  // One click, because each approval creates a grant
-  await waitForAppShellHydration(page);
-  await beforeApprove?.(page);
-  await allowButton.click();
-
-  const authorizationResponse = await waitForAuthorizationResponse(page);
-  await page.unroute(isCallbackUrl);
-
-  const code = authorizationResponse.get("code");
-  if (!code)
-    throw new Error(
-      `The authorization response has no code. Error: ${authorizationResponse.get("error")}`,
-    );
-  if (authorizationResponse.get("state") !== state)
-    throw new Error("The authorization response has a different state");
-
-  const exchange = await postTokenEndpoint(request, {
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: MCP_CALLBACK_URL,
-    client_id: clientId,
-    code_verifier: pkce.verifier,
-    resource: metadata.resource,
+      resource: new URL(resourcePath, urls.apiUrl).href,
+      // The lists show only a connection with a refresh token
+      providerRecords: {
+        create: {
+          idHash: randomUUID(),
+          kind: OAuthProviderRecordKind.RefreshToken,
+          payload: {},
+          expiresAt: new Date(Date.now() + ONE_HOUR_IN_SECONDS * 1000),
+        },
+      },
+    },
   });
-  if (!exchange.tokens)
-    throw new Error(
-      `The token endpoint refused the code: ${exchange.status} ${exchange.error}`,
-    );
 
   return {
-    clientId,
-    metadata,
-    authorizationResponse,
-    accessToken: exchange.tokens.accessToken,
-    refreshToken: exchange.tokens.refreshToken,
-    tokenResponse: exchange.tokens,
-    refresh: (refreshToken) =>
-      postTokenEndpoint(request, {
-        grant_type: "refresh_token",
-        refresh_token: refreshToken,
-        client_id: clientId,
-        resource: metadata.resource,
-      }),
-    revoke: async (token) => {
-      const response = await request.post("/api/oauth/revoke", {
-        form: { token, client_id: clientId },
-      });
-      return response.status();
-    },
+    grantId,
+    accessToken: await signAccessToken(urls, client, { grantId, userId }),
   };
 };
 
@@ -347,17 +124,15 @@ export interface ConnectionTokenResult {
   readonly body: ConnectionTokenAnswer | null;
 }
 
-/**
- * The request of the desktop companion for a connection token, with its
- * access token. The `request` fixture has no session cookie.
- */
-export const requestConnectionTokenWithAccessToken = async (
+/** The request of the desktop companion for a connection token */
+export const requestConnectionToken = async (
   request: APIRequestContext,
+  { apiUrl }: Pick<ServiceUrls, "apiUrl">,
   accessToken: string,
   runtimeId: string,
 ): Promise<ConnectionTokenResult> => {
   const response = await request.post(
-    "/api/remote-control-program/connection-token",
+    new URL("/remote-control-program/connection-token", apiUrl).href,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
       data: { runtime_id: runtimeId },

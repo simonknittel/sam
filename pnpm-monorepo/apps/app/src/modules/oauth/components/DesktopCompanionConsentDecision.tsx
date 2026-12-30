@@ -12,10 +12,7 @@ interface Props {
   readonly parameters: Readonly<Record<string, string>>;
 }
 
-/**
- * The consent of the desktop companion: what the program can do. It has no
- * name and no tools, unlike the consent of an MCP client.
- */
+/** What the program can do, and the decision of the user */
 export const DesktopCompanionConsentDecision = ({ parameters }: Props) => (
   <>
     <div className="flex flex-col gap-2 rounded-secondary bg-neutral-800/50 p-3 text-sm">

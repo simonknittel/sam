@@ -17,18 +17,24 @@ This package holds the shared implementations of the ports of the use cases. The
 | `createTrackedChangelogEntriesAnswer`                            | none: the answer of the app that `createLiveChangelog` reads                                                                              |
 | `createS3Storage`                                                | `storage`: [`FileStorage`](../application/src/ports/storage.ts)                                                                           |
 | `createS3Client`                                                 | none: the client of the storage, with timeouts, for an R2 account or an explicit endpoint                                                 |
+| `createConfiguredS3Storage`                                      | `storage` from the settings of a host: an endpoint, an R2 account, or null without both                                                   |
 | `createClientMetadataFetcher`                                    | `clientMetadata`: [`ClientMetadataFetcher`](../application/src/ports/clientMetadata.ts)                                                   |
 | `createPusherRealtimeServer`                                     | `realtime`: the termination of the connections of a user, the events to the private channel of a citizen                                  |
 | `createPusherClient`                                             | none: the client of the realtime server (Pusher Channels or Soketi), with a timeout. The app also signs the subscriptions with it.        |
+| `getPusherServerAddress`                                         | none: the address of the realtime server for the requests of a host                                                                       |
 | `createRelayClient`                                              | `relay`: the internal endpoints of the relay service of the Remote Control Program                                                        |
+| `createSigningKeyReader`                                         | `signingKey`: reads the key of `EMBED_JWT_PRIVATE_KEY` at the first call                                                                  |
+| `createRemoteKeySet`                                             | `connectionTokenVerificationKey`, `accessTokenVerificationKey`: the key set of the service that signs the tokens                          |
 | `verifyRelayInternalRequestToken`                                | none: the check of the tokens of the internal endpoints, for the relay service (with `RELAY_INTERNAL_PATHS` and `RelayInternalOperation`) |
 | `createMeilisearchSearchEngine`                                  | `searchEngine` (see [Search](../../../docs/architecture/search.md))                                                                       |
 | `createMeilisearchSearchIndex`                                   | `searchIndex`                                                                                                                             |
 | `createMeilisearchClient`                                        | none: the HTTP client of the two adapters, with a timeout                                                                                 |
-| `createJsonLogger`                                               | `log`: JSON lines on the standard output, for the API service and the relay service                                                       |
+| `createJsonLogger`                                               | `log`: JSON lines on the standard output, for the services                                                                                |
+| `createUnleashFlags`                                             | none: the Unleash flags in memory, for the kill switches of a host without the Next.js app                                                |
 | `createDiagLogger`                                               | none: writes the reports of the OpenTelemetry SDK with the logger                                                                         |
 | `isDatabaseAvailable`                                            | none: the database query of a health check                                                                                                |
-| `exitOnUnhandledErrors`, `readEnvironmentOrExit`, `stopOnSignal` | none: the start and the controlled stop of the API service and of the relay service                                                       |
+| `exitOnUnhandledErrors`, `readEnvironmentOrExit`, `stopOnSignal` | none: the start and the controlled stop of the services                                                                                   |
+| `startTelemetry`, `registerHealthRoute` (entry point `/service`) | none: the traces and the health check of a service with Fastify                                                                           |
 
 ## Rules
 

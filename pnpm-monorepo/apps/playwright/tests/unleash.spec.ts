@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 import { createCitizen } from "../fixtures/factories";
 import {
   appendLogLines,
@@ -8,11 +9,7 @@ import {
   rowOf,
   stubDirectoryPicker,
 } from "../fixtures/log-analyzer";
-import {
-  getDesktopCompanionClientId,
-  postTokenEndpoint,
-  readMcpServerMetadata,
-} from "../fixtures/oauth";
+import { requestConnectionToken } from "../fixtures/oauth";
 import {
   expectUploadedLines,
   LIVE_UPLOAD_TIMEOUT,
@@ -187,6 +184,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
   prisma,
   request,
   signIn,
+  stack,
   stackFlagScope,
 }) => {
   test.setTimeout(FLAG_TEST_TIMEOUT + MAXIMUM_RECONNECT_DELAY);
@@ -208,20 +206,13 @@ test("the flag of the Remote Control Program stops the uploads and the token end
    */
   try {
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );
-    // The metadata of the Remote Control Program can still have the flag of an earlier test
-    const { issuer } = await readMcpServerMetadata(request);
-    const readDesktopCompanionTokenStatus = async () =>
-      (
-        await postTokenEndpoint(request, {
-          grant_type: "refresh_token",
-          refresh_token: "unknown-refresh-token",
-          client_id: getDesktopCompanionClientId(issuer),
-        })
-      ).status;
+    const readConnectionTokenStatus = async () =>
+      (await requestConnectionToken(request, stack, "unknown", "unknown"))
+        .status;
 
     await stubDirectoryPicker(page, []);
     await page.goto(LOG_ANALYZER_PAGE_PATH);
@@ -238,12 +229,12 @@ test("the flag of the Remote Control Program stops the uploads and the token end
       .toEqual([lineBefore]);
 
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       true,
       stackFlagScope,
     );
     await expectFlagPropagation(turnedOffNote).toBeVisible();
-    await expectFlagPropagation.poll(readDesktopCompanionTokenStatus).toBe(503);
+    await expectFlagPropagation.poll(readConnectionTokenStatus).toBe(503);
 
     /** The runtime reads on: the line shows on the machine */
     await appendLogLines(page, [
@@ -254,7 +245,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
     });
 
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );
@@ -269,7 +260,7 @@ test("the flag of the Remote Control Program stops the uploads and the token end
     await expectUploadedLines(prisma, owner, [lineBefore, lineAfter]);
   } finally {
     await setUnleashFlag(
-      UNLEASH_FLAG.DisableRemoteControlProgram,
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
       false,
       stackFlagScope,
     );

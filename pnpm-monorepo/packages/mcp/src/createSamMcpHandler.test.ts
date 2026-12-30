@@ -27,7 +27,7 @@ import { getUserTool } from "./tools/users/getUser.js";
  */
 const PROTOCOL_VERSION = "2026-07-28";
 
-const ENDPOINT_URL = "http://localhost/api/mcp";
+const ENDPOINT_URL = "http://localhost/mcp";
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -65,7 +65,7 @@ const context = {
   urls: {
     baseUrl,
     issuer: baseUrl.origin,
-    mcpResourceUrl: new URL("/api/mcp", baseUrl),
+    mcpResourceUrl: new URL("/mcp", baseUrl),
     publicUploadBaseUrl: baseUrl.origin,
   },
 } as unknown as ApplicationContext;
@@ -125,6 +125,7 @@ const send = async <Result>(
           context,
           actor,
           disabledToolNames: OTHER_TOOL_NAMES,
+          disabledToolGroups: [],
           ...principal,
         }),
       },

@@ -42,10 +42,6 @@ for (const [network, prefix] of NON_PUBLIC_IPV6_SUBNETS)
 const publicIpv6Addresses = new BlockList();
 publicIpv6Addresses.addSubnet(...PUBLIC_IPV6_SUBNET, "ipv6");
 
-const loopbackAddresses = new BlockList();
-loopbackAddresses.addSubnet("127.0.0.0", 8, "ipv4");
-loopbackAddresses.addAddress("::1", "ipv6");
-
 const getFamily = (address: string) => {
   switch (isIP(address)) {
     case 4:
@@ -68,15 +64,8 @@ export const isPublicAddress = (address: string) => {
   return !nonPublicAddresses.check(address, family);
 };
 
-export const isLoopbackAddress = (address: string) => {
-  const family = getFamily(address);
-  if (!family) return false;
-
-  return loopbackAddresses.check(address, family);
-};
-
 /**
- * A `lookup` for `http.request()` that resolves the hostname and refuses the
+ * A `lookup` for `https.request()` that resolves the hostname and refuses the
  * connection when one of the addresses is not permitted. The check happens
  * at connect time, on the address that the socket uses, thus a DNS answer
  * that changes between a check and the request (DNS rebinding) cannot

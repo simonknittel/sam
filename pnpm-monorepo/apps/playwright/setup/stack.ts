@@ -31,14 +31,14 @@ export const postgresCommand = [
   "-c",
   "timescaledb.telemetry_level=off",
   /**
-   * Each worker has 5 connection pools with a maximum of 10 connections: the
-   * app, the API service, the relay service, the collab service and the
-   * fixtures. With many
-   * workers, the default of 100 is not sufficient: Postgres then refuses
-   * connections, and tests fail at random.
+   * Each worker has 6 connection pools with a maximum of 10 connections: the
+   * app, the API service, the authentication service, the relay service, the
+   * collab service and the fixtures. With many workers, the default of 100 is
+   * not sufficient: Postgres then refuses connections, and tests fail at
+   * random.
    */
   "-c",
-  "max_connections=600",
+  "max_connections=700",
 ];
 
 /** The environment of the psql service of compose.yml (see there). */
@@ -137,9 +137,9 @@ export const meilisearchIndexPrefix = (workerIndex: number) =>
   `worker_${workerIndex}`;
 
 /**
- * The app container uses the network of the local machine. In the container,
- * these host names resolve to the local machine. Thus the app reaches the
- * services through internal addresses (host names without a dot) like on the
+ * The containers of the app and of the API service use the network of the local
+ * machine. In the container, these host names resolve to the local machine.
+ * Thus the app reaches the services through internal addresses (host names without a dot) like on the
  * server, but with the ports of the local machine.
  */
 export enum InternalHost {
@@ -224,7 +224,7 @@ export const soketiEnvironment = (soketiPort: number) =>
   }) as const;
 
 export const apiImageTag = `sam-api-playwright:${checkoutId}`;
-export const apiPort = 5230;
+export const authImageTag = `sam-auth-playwright:${checkoutId}`;
 
 export const apiServiceCredential =
   "playwright-insecure-api-service-credential";
@@ -309,12 +309,6 @@ export const appDummyEnvironment = {
    * (see tests/statistics.spec.ts).
    */
   STATISTICS_GRAFANA_URL: "http://127.0.0.1:9",
-  /**
-   * The test client of the MCP tests serves its Client ID Metadata Document
-   * on the local machine with plain HTTP (see fixtures/cimd-server.ts and
-   * docs/architecture/mcp-server.md). The same key as above signs the access tokens.
-   */
-  OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS: "1",
 } as const;
 
 /**
@@ -340,26 +334,51 @@ const createJsonWebKeySetBase64 = (base64EncodedPrivateKeyPem: string) => {
   return Buffer.from(JSON.stringify(jsonWebKeySet)).toString("base64");
 };
 
-interface ApiEnvironmentOptions {
-  readonly databaseName: string;
-  /** The base URL of the app of the worker */
+/**
+ * Throwaway key of the authentication service. The tests also sign access
+ * tokens with it (see fixtures/oauth.ts).
+ */
+export const authSigningKey =
+  "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZzhSVWJ1VHIwcjRJUmdNSi8KQ3FxRlRYMnJWQW41ZDBXbjBCbkpxTXFnMFZTaFJBTkNBQVNwTlpuekQxZXh5NkdDMWVBM2xmYWVSam4vRGNpVAptRkxyVnVWZjJTZ3hHZXdkWkRLS3FWMTVteVJoaWxmT1lXcmNRNEYvKzFaTDFDMU9uUDYrVm9ocAotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==";
+
+/** The public addresses of the services of one worker */
+export interface ServiceUrls {
   readonly appBaseUrl: string;
+  readonly apiUrl: string;
+  readonly authUrl: string;
 }
 
-/**
- * Environment of the API container of one worker (see apps/api/src/env.ts).
- * It has no AWS variables, thus no test sends a notification event to
- * production.
- */
-export const apiEnvironment = ({
-  databaseName,
+export const serviceUrlEnvironment = ({
   appBaseUrl,
-}: ApiEnvironmentOptions) =>
+  apiUrl,
+  authUrl,
+}: ServiceUrls) =>
   ({
-    DATABASE_URL: containerDatabaseUrl(databaseName),
     APP_BASE_URL: appBaseUrl,
-    API_SERVICE_CREDENTIAL: apiServiceCredential,
+    API_PUBLIC_URL: apiUrl,
+    AUTH_PUBLIC_URL: authUrl,
   }) as const;
+
+/**
+ * Environment of the API container of one worker, in addition to the services
+ * that it shares with the app (see apps/api/src/env.ts). It has no AWS
+ * variables, thus no test sends a notification event to production.
+ */
+export const apiEnvironment = {
+  API_SERVICE_CREDENTIAL: apiServiceCredential,
+  DISCORD_GUILD_ID: appDummyEnvironment.DISCORD_GUILD_ID,
+  DISCORD_TOKEN: appDummyEnvironment.DISCORD_TOKEN,
+  EMBED_JWT_PRIVATE_KEY: appDummyEnvironment.EMBED_JWT_PRIVATE_KEY,
+} as const;
+
+/** Environment of the login container (see apps/auth/src/env.ts) */
+export const authEnvironment = {
+  AUTH_SIGNING_KEYS: authSigningKey,
+  AUTH_COOKIE_KEYS: "playwright-insecure-cookie-key-of-32-characters",
+  DISCORD_CLIENT_ID: appDummyEnvironment.DISCORD_CLIENT_ID,
+  DISCORD_CLIENT_SECRET: appDummyEnvironment.DISCORD_CLIENT_SECRET,
+  DISCORD_GUILD_ID: appDummyEnvironment.DISCORD_GUILD_ID,
+} as const;
 
 interface RelayEnvironmentOptions {
   readonly databaseName: string;

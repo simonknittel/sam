@@ -1,7 +1,8 @@
-import { errors, jwtVerify, SignJWT } from "jose";
+import { errors, jwtVerify, SignJWT, type JWTVerifyGetKey } from "jose";
 import { createPublicKey, randomBytes } from "node:crypto";
 import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
+import { isKeySetFetchError } from "../remoteControlProgram/runtimes/keySetErrors.js";
 import { ACCESS_TOKEN_LIFETIME_IN_SECONDS } from "./constants.js";
 import { InvalidTokenError, SigningKeyUnavailableError } from "./errors.js";
 import {
@@ -66,7 +67,7 @@ export const issueAccessToken = async (
       kid: signingKey.keyId,
       typ: ACCESS_TOKEN_TYPE,
     })
-    .setIssuer(context.urls.issuer)
+    .setIssuer(context.urls.accessTokenIssuer)
     .setAudience(
       getOAuthResourceUrl(
         context,
@@ -101,38 +102,57 @@ export interface VerifiedAccessToken {
   readonly oauthResource: OAuthResource;
 }
 
+type VerificationContext = Pick<
+  ApplicationContext,
+  "accessTokenVerificationKey" | "signingKey" | "urls" | "now"
+>;
+
+const getVerificationKey = async (
+  context: VerificationContext,
+): Promise<JWTVerifyGetKey> => {
+  if (context.accessTokenVerificationKey)
+    return context.accessTokenVerificationKey;
+
+  const { privateKey } = await requireSigningKey(context);
+  return () => createPublicKey(privateKey);
+};
+
 /**
  * Does not load the grant: `resolvePrincipal()` checks the revocation. A
  * token of a different resource is not valid.
  *
  * @throws InvalidTokenError when the token is not valid
- * @throws SigningKeyUnavailableError when the app has no signing key
+ * @throws SigningKeyUnavailableError when the host has no key to verify, or
+ * cannot read the key set of the authentication service
  */
 export const verifyAccessToken = async (
-  context: Pick<ApplicationContext, "signingKey" | "urls" | "now">,
+  context: VerificationContext,
   token: string,
   oauthResource: OAuthResource,
 ): Promise<VerifiedAccessToken> => {
-  const signingKey = await requireSigningKey(context);
+  const verificationKey = await getVerificationKey(context);
   const resource = getOAuthResourceUrl(context, oauthResource);
 
   let payload;
   try {
-    ({ payload } = await jwtVerify(
-      token,
-      createPublicKey(signingKey.privateKey),
-      {
-        issuer: context.urls.issuer,
-        audience: resource.href,
-        algorithms: [ALGORITHM],
-        typ: ACCESS_TOKEN_TYPE,
-        currentDate: context.now(),
-        requiredClaims: ["sub", "jti", "exp", "iat"],
-      },
-    ));
+    ({ payload } = await jwtVerify(token, verificationKey, {
+      issuer: context.urls.accessTokenIssuer,
+      audience: resource.href,
+      algorithms: [ALGORITHM],
+      typ: ACCESS_TOKEN_TYPE,
+      currentDate: context.now(),
+      requiredClaims: ["sub", "jti", "exp", "iat"],
+    }));
   } catch (error) {
-    if (error instanceof errors.JOSEError)
+    if (error instanceof errors.JOSEError && !isKeySetFetchError(error))
       throw new InvalidTokenError(error.message, { cause: error });
+
+    // `jose` gives the error of a failed connection unchanged
+    if (context.accessTokenVerificationKey)
+      throw new SigningKeyUnavailableError(
+        "The key set of the authentication service cannot be read",
+        { cause: error },
+      );
 
     throw error;
   }

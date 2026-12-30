@@ -21,12 +21,10 @@
     "@sam-monorepo/domain": "workspace:*",
     "@sam-monorepo/infrastructure": "workspace:*",
     "jose": "6.3.1",
-    "unleash-client": "6.12.2",
     "ws": "8.23.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "12.2.3",
     "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
     "tsx": "4.23.16",

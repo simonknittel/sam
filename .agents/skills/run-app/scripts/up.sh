@@ -51,7 +51,8 @@ or sport = :$((6001 + candidate)) or sport = :$((9601 + candidate)) \
 or sport = :$((5210 + candidate)) or sport = :$((9000 + candidate)) \
 or sport = :$((4242 + candidate)) or sport = :$((4318 + candidate)) \
 or sport = :$((3100 + candidate)) or sport = :$((5220 + candidate)) \
-or sport = :$((7700 + candidate)) or sport = :$((5230 + candidate)) )"
+or sport = :$((7700 + candidate)) or sport = :$((5230 + candidate)) \
+or sport = :$((5240 + candidate)) or sport = :$((5250 + candidate)) )"
       if [ -z "$(ss -ltn "$ports" | tail -n +2)" ]; then SLOT=$candidate; break; fi
     done
   fi
@@ -70,6 +71,8 @@ GRAFANA_PORT=$((3100 + SLOT))
 RELAY_PORT=$((5220 + SLOT))
 MEILISEARCH_PORT=$((7700 + SLOT))
 API_PORT=$((5230 + SLOT))
+AUTH_PORT=$((5240 + SLOT))
+FAKE_DISCORD_PORT=$((5250 + SLOT))
 echo "==> slot $SLOT (app :$APP_PORT, psql :$PSQL_PORT)"
 
 # ------------------------------------------------------------------- config
@@ -127,6 +130,8 @@ EOF
     -e "s|^(STATISTICS_GRAFANA_URL=.*127\.0\.0\.1:)[0-9]+|\1$GRAFANA_PORT|" \
     -e "s|^(RELAY_URL=.*localhost:)[0-9]+|\1$RELAY_PORT|" \
     -e "s|^(API_URL=.*localhost:)[0-9]+|\1$API_PORT|" \
+    -e "s|^(API_PUBLIC_URL=.*localhost:)[0-9]+|\1$API_PORT|" \
+    -e "s|^(AUTH_PUBLIC_URL=.*localhost:)[0-9]+|\1$AUTH_PORT|" \
     -e "s|^(MEILISEARCH_URL=.*127\.0\.0\.1:)[0-9]+|\1$MEILISEARCH_PORT|" \
     "$APP_ENV")"
   printf '%s\n' "$PATCHED" | write_fresh "$APP_ENV"
@@ -161,6 +166,12 @@ fi
 # The API service. The same append as above.
 if [ -f "$APP_ENV" ] && ! grep -q '^API_URL=' "$APP_ENV"; then
   printf '\nAPI_URL="http://localhost:%s"\nAPI_SERVICE_CREDENTIAL="insecure-dev-api-service-credential"\n' "$API_PORT" >> "$APP_ENV"
+fi
+
+# The public addresses of the API service and of the authentication service. The
+# same append as above.
+if [ -f "$APP_ENV" ] && ! grep -q '^AUTH_PUBLIC_URL=' "$APP_ENV"; then
+  printf '\nAPI_PUBLIC_URL="http://localhost:%s"\nAUTH_PUBLIC_URL="http://localhost:%s"\n' "$API_PORT" "$AUTH_PORT" >> "$APP_ENV"
 fi
 
 # The search index. The same append as above. The hits by meaning are off,
@@ -352,31 +363,71 @@ runs_from_checkout() {
   esac
 }
 
-# ------------------------------------------------------------- API service
+# ------------------------------------- API service, authentication service
 
-# From the source with a restart on each change, not from its image. It loads
-# the build of the workspace packages, like the app.
+# Starts a script of a host from the source with a restart on each change, not
+# from its image. The host loads the build of the workspace packages, like the
+# app. The last argument is a URL that answers when the host is ready.
+start_host() {
+  local name="$1" directory="$2" script="$3" ready_url="$4" log status=""
+  log="$(mktemp /tmp/sam-host-XXXXXX.log)"
+  echo "==> starting the $name"
+  ( cd "$CHECKOUT/pnpm-monorepo/apps/$directory" \
+    && setsid --fork pnpm run "$script" >"$log" 2>&1 </dev/null )
+  for _ in $(seq 1 30); do
+    status=$(curl -s -o /dev/null -w '%{http_code}' "$ready_url" || true)
+    [ "$status" = "200" ] && break
+    sleep 1
+  done
+  [ "$status" = "200" ] || { echo "the $name failed to start; log: $log" >&2; tail -20 "$log" >&2; exit 1; }
+  echo "    log: $log"
+}
+
 if runs_from_checkout "$API_PORT"; then
   echo "==> API service already running"
 else
-  echo "==> starting the API service"
+  # The same services as the app. Not the AWS_* variables: the only event bus
+  # is the production bus.
   write_fresh "$CHECKOUT/pnpm-monorepo/apps/api/.env" <<EOF
 PORT="$API_PORT"
 DATABASE_URL="postgresql://postgres:admin@localhost:$PSQL_PORT/db"
 APP_BASE_URL="http://localhost:$APP_PORT"
-$(grep '^API_SERVICE_CREDENTIAL=' "$APP_ENV")
+$(grep -E '^(API_SERVICE_CREDENTIAL|API_PUBLIC_URL|AUTH_PUBLIC_URL|EMBED_JWT_PRIVATE_KEY|DISCORD_(TOKEN|GUILD_ID|API_BASE_URL)|(S3|PUSHER_CHANNELS|COLLAB|RELAY|MEILISEARCH)_[A-Z_]+|UNLEASH_SERVER_API_(URL|TOKEN))=' "$APP_ENV")
 EOF
-  API_LOG="$(mktemp /tmp/sam-api-XXXXXX.log)"
-  ( cd "$CHECKOUT/pnpm-monorepo/apps/api" \
-    && setsid --fork pnpm run dev >"$API_LOG" 2>&1 </dev/null )
-  API_STATUS=""
-  for _ in $(seq 1 30); do
-    API_STATUS=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$API_PORT/health" || true)
-    [ "$API_STATUS" = "200" ] && break
-    sleep 1
-  done
-  [ "$API_STATUS" = "200" ] || { echo "the API service failed to start; log: $API_LOG" >&2; tail -20 "$API_LOG" >&2; exit 1; }
-  echo "    log: $API_LOG"
+  start_host "API service" api dev "http://localhost:$API_PORT/health"
+fi
+
+AUTH_ENV="$CHECKOUT/pnpm-monorepo/apps/auth/.env"
+if runs_from_checkout "$AUTH_PORT"; then
+  echo "==> authentication service already running"
+else
+  # The key stays the same, thus the connected clients keep their access
+  AUTH_SIGNING_KEYS="$(sed -n 's/^AUTH_SIGNING_KEYS="\(.*\)"$/\1/p' "$AUTH_ENV" 2>/dev/null || true)"
+  [ -n "$AUTH_SIGNING_KEYS" ] || AUTH_SIGNING_KEYS="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null | openssl base64 -A)"
+  write_fresh "$AUTH_ENV" <<EOF
+PORT="$AUTH_PORT"
+DATABASE_URL="postgresql://postgres:admin@localhost:$PSQL_PORT/db"
+APP_BASE_URL="http://localhost:$APP_PORT"
+AUTH_PUBLIC_URL="http://localhost:$AUTH_PORT"
+API_PUBLIC_URL="http://localhost:$API_PORT"
+AUTH_SIGNING_KEYS="$AUTH_SIGNING_KEYS"
+AUTH_COOKIE_KEYS="insecure-dev-cookie-key-with-32-characters"
+FAKE_DISCORD_PORT="$FAKE_DISCORD_PORT"
+DISCORD_API_BASE_URL="http://localhost:$FAKE_DISCORD_PORT/api/v10"
+DISCORD_AUTHORIZATION_URL="http://localhost:$FAKE_DISCORD_PORT/oauth2/authorize"
+DISCORD_CLIENT_ID="fake"
+DISCORD_CLIENT_SECRET="fake"
+DISCORD_GUILD_ID="fake"
+UNLEASH_SERVER_API_URL="http://localhost:$UNLEASH_PORT/api"
+UNLEASH_SERVER_API_TOKEN="default:development.sam-insecure-api-token"
+EOF
+  start_host "authentication service" auth dev "http://localhost:$AUTH_PORT/health"
+fi
+
+if runs_from_checkout "$FAKE_DISCORD_PORT"; then
+  echo "==> fake Discord already running"
+else
+  start_host "fake Discord" auth fake-discord "http://localhost:$FAKE_DISCORD_PORT/"
 fi
 
 # --------------------------------------------------------------- dev server

@@ -16,7 +16,7 @@ import { expect, type APIRequestContext } from "@playwright/test";
  */
 export const MCP_PROTOCOL_VERSION = "2026-07-28";
 
-export const MCP_ENDPOINT_PATH = "/api/mcp";
+export const MCP_ENDPOINT_PATH = "/mcp";
 
 const CLIENT_INFO = { name: "sam-playwright", version: "1.0.0" };
 
@@ -47,17 +47,17 @@ export interface McpTestClient {
  * of the tool.
  */
 export const createMcpClient = async ({
-  baseUrl,
+  apiUrl,
   accessToken,
 }: {
-  readonly baseUrl: string;
+  readonly apiUrl: string;
   readonly accessToken: string;
 }): Promise<McpTestClient> => {
   const client = new Client(CLIENT_INFO, {
     versionNegotiation: { mode: { pin: MCP_PROTOCOL_VERSION } },
   });
   await client.connect(
-    new StreamableHTTPClientTransport(new URL(MCP_ENDPOINT_PATH, baseUrl), {
+    new StreamableHTTPClientTransport(new URL(MCP_ENDPOINT_PATH, apiUrl), {
       authProvider: { token: () => Promise.resolve(accessToken) },
     }),
   );
@@ -170,10 +170,11 @@ export const LEGACY_INITIALIZE_REQUEST: McpHttpRequest = {
 
 export const postMcpEndpoint = (
   request: APIRequestContext,
+  { apiUrl }: { readonly apiUrl: string },
   { body, headers }: McpHttpRequest,
   accessToken?: string,
 ) =>
-  request.post(MCP_ENDPOINT_PATH, {
+  request.post(new URL(MCP_ENDPOINT_PATH, apiUrl).href, {
     headers: {
       Accept: "application/json, text/event-stream",
       ...headers,

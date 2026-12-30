@@ -1,7 +1,6 @@
 import {
   authenticateDesktopCompanion,
   createActor,
-  getDesktopCompanionClientId,
   issueAccessToken,
   issueDesktopCompanionConnectionToken,
   issueRuntimeConnectionToken,
@@ -12,6 +11,7 @@ import {
   type SigningKey,
 } from "@sam-monorepo/application";
 import {
+  DESKTOP_COMPANION_CLIENT_ID,
   DownMessageType,
   REMOTE_CONTROL_PROGRAM_SCOPE,
   transformPermissionStringToPermissionSet,
@@ -208,13 +208,13 @@ export const startRelay = async ({
     ).token;
 
   /**
-   * The login of a desktop companion without the consent page: an OAuth
-   * grant and an access token. It gives the connection tokens of the grant,
-   * like the route of the app.
+   * The login of a desktop companion without the authentication service: an
+   * OAuth grant and an access token. It gives the connection tokens of the
+   * grant, like the route of the API service.
    */
   const signInDesktopCompanion = async (owner: Owner) => {
     const appContext = createAppContext();
-    const clientId = getDesktopCompanionClientId(appContext);
+    const clientId = DESKTOP_COMPANION_CLIENT_ID;
     const grantId = await createOAuthGrant({
       userId: owner.userId,
       clientId,

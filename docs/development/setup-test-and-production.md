@@ -86,7 +86,7 @@ To find the permissions that Terraform needs for a new resource, record its requ
 3. Set the environment variables of the container. The container reads them when it starts. [env.ts](../../pnpm-monorepo/apps/app/src/env.ts) describes each variable and its default. `APP_BASE_URL` and `NEXTAUTH_URL` have the same value, the public address of the app. Keep the production values with the deployment of the server, not in this repository. Of the settings, only the key of the server actions (see [4. Set up GitHub](#4-set-up-github)), `RELEASE_NUMBER` and `COMMIT_SHA` go into the image.
 4. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for production, not the key of the local machine (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a local token can verify as a production token. If the variable is not set, the feature is disabled.
 5. Collect the output of the container: the app writes its logs there. To send the traces over OTLP, set `ENABLE_INSTRUMENTATION` and the `OTEL_EXPORTER_OTLP_*` variables (see [Tracing and logs](./setup-local-machine.md#tracing-and-logs-opentelemetry)).
-6. If a firewall in front of the app blocks the requests without a browser, let the paths that a machine calls pass, for example `/.well-known/`, `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path.
+6. If a firewall in front of the app blocks the requests without a browser, let the paths that a machine calls pass, for example `/.well-known/`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path.
 
 ## 8. Set up the monthly budget report
 
@@ -260,15 +260,41 @@ searches show an error or find nothing.
 
 ## 12. Set up the API service
 
-The app needs the API service for some modules, for example the penalty points.
+The app needs the API service for some modules, for example the penalty points. The AI agents and the desktop companion use its public paths.
 
 1. Run the image `ghcr.io/simonknittel/sam-api` (see [Releases](./releasing.md#api-service)). Pin the tag of a commit SHA, not `latest`. The container listens on port 5230 and does not write to its file system. Set a memory limit for the container: the heap of Node.js gets 60 percent of it.
-2. Put the container into a private network with the app and the database. Do not give it a public host name: at the moment, only the app calls it.
-3. Set the environment variables of the container. [env.ts](../../pnpm-monorepo/apps/api/src/env.ts) describes each variable and its default. In production:
+2. Put the container into a private network with the app, the database, the relay service and the authentication service.
+3. Give it a public host name with TLS. The proxy passes only these paths: `/mcp`, `/remote-control-program/`, `/ai-agents/` and `/.well-known/`. The other paths are only for the private network. The proxy limits the requests of each IP address, because the service has no limit of its own.
+4. Set the environment variables of the container. [env.ts](../../pnpm-monorepo/apps/api/src/env.ts) describes each variable and its default. In production:
    - `DATABASE_URL`: the database of the app. `DATABASE_POOL_SIZE` is the maximum number of its connections (default: 10).
    - `APP_BASE_URL`: the `APP_BASE_URL` of the app.
    - `API_SERVICE_CREDENTIAL`: a secret that you make with `openssl rand -hex 32`.
+   - `API_PUBLIC_URL` and `AUTH_PUBLIC_URL`: the public addresses of this service and of the [authentication service](#13-set-up-the-authentication-service). `AUTH_JWKS_URL` is the address of the signing keys in the private network, for example `http://sam-auth:5240/.well-known/jwks.json`.
+   - `DISCORD_GUILD_ID`, `DISCORD_TOKEN` and the `S3_*` variables: the values of the app. The service does not start without them.
+   - `EMBED_JWT_PRIVATE_KEY` and the `RELAY_*` variables: the values of the app. Without them, the desktop companion cannot connect.
+   - The `COLLAB_*`, `MEILISEARCH_*`, `PUSHER_CHANNELS_*` and `UNLEASH_*` variables: the values of the app. Without them, the MCP tools do not have these functions.
    - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_EVENT_BUS_ARN`: the values of the app. Without them, the service sends no notifications.
    - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the traces.
-4. Make sure that `/health` answers.
-5. Set `API_URL` (for example `http://sam-api:5230`) and the same `API_SERVICE_CREDENTIAL` for the app. The app does not start without them.
+5. Make sure that `/health` answers.
+6. Set `API_URL` (for example `http://sam-api:5230`), `API_PUBLIC_URL`, `AUTH_PUBLIC_URL` and the same `API_SERVICE_CREDENTIAL` for the app. The app does not start without them.
+
+## 13. Set up the authentication service
+
+The AI agents and the desktop companion sign in through the [authentication service](../architecture/authentication-service.md).
+
+1. Run the image `ghcr.io/simonknittel/sam-auth`, like the image of the API service. The container listens on port 5240.
+2. Give it a public host name with TLS. The address is permanent, because each client stores it. The proxy passes the paths of the table [Endpoints](../architecture/authentication-service.md#endpoints) and limits the requests of each IP address, because the service has no limit of its own.
+3. Add `<address of the authentication service>/login/discord/callback` to the OAuth2 redirects of the Discord application of the app.
+4. Set the environment variables of the container. [env.ts](../../pnpm-monorepo/apps/auth/src/env.ts) describes each variable and its default. In production:
+   - `DATABASE_URL`, `APP_BASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` and the `UNLEASH_*` variables: the values of the app.
+   - `AUTH_PUBLIC_URL` and `API_PUBLIC_URL`: the public addresses of the two services. The app and the API service need the same two values.
+   - `AUTH_SIGNING_KEYS`: a private key that you make with `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl base64 -A`. Each environment must have its own key.
+   - `AUTH_COOKIE_KEYS`: a secret that you make with `openssl rand -hex 32`.
+   - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the traces.
+5. Make sure that `/health` and `/.well-known/oauth-authorization-server` answer.
+
+To replace the signing key without an interruption:
+
+1. Add the new key at the end of `AUTH_SIGNING_KEYS`, separated with a comma, and restart the service.
+2. After 10 minutes, when the API service knows the new key, put the new key first, and restart the service.
+3. After 1 hour, when the last token of the old key expired, remove the old key.

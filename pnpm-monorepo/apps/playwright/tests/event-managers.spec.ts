@@ -263,9 +263,10 @@ test("a role as manager gets an activity entry, stays a visibility role, lets it
     managerTile(page).getByTitle("Manager hinzufügen"),
     addModal,
   );
-  await pickRoles(addModal.getByRole("button", { name: "Rolle auswählen" }), [
-    managerRole.name,
-  ]);
+  await pickRoles(
+    addModal.getByRole("button", { name: "Rolle auswählen", exact: true }),
+    [managerRole.name],
+  );
   await addModal.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(managerTile(page)).toContainText(managerRole.name);

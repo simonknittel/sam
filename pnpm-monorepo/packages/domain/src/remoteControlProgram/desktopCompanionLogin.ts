@@ -6,13 +6,41 @@
  * the paths.
  */
 
+/**
+ * The document with the public addresses of the authentication service and of
+ * the API service, on the SAM address. The desktop companion trusts only the
+ * hosts of this document, thus a service can move without a new version of the
+ * program.
+ */
+export const DESKTOP_COMPANION_CONFIGURATION_PATH =
+  "/api/remote-control-program/desktop-companion/configuration";
+
+export interface DesktopCompanionConfiguration {
+  /** The authentication service (RFC 8414), without a trailing slash */
+  readonly issuer: string;
+  /** The resource (RFC 8707) and the audience of the access tokens */
+  readonly resource: string;
+  /** The route of the connection tokens for the relay service */
+  readonly connection_token_url: string;
+}
+
 /** RFC 8414 section 3 */
 export const AUTHORIZATION_SERVER_METADATA_PATH =
   "/.well-known/oauth-authorization-server";
 
-/** The resource (RFC 8707) and the audience of the access tokens */
+/**
+ * The resource (RFC 8707) and the audience of the access tokens at the OAuth
+ * login of the app
+ */
 export const REMOTE_CONTROL_PROGRAM_RESOURCE_PATH =
   "/api/remote-control-program";
+
+/** The same resource at the API service, on the address of this service */
+export const REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH =
+  "/remote-control-program";
+
+/** The route of the connection tokens at the API service */
+export const REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH = `${REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH}/connection-token`;
 
 /** RFC 9728 section 3.1: the well-known path with the path of the resource */
 export const REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}`;
@@ -23,9 +51,12 @@ export const REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH = `/.well-k
  */
 export const REMOTE_CONTROL_PROGRAM_SCOPE = "remote_control_program";
 
+/** The client id of the desktop companion at the authentication service */
+export const DESKTOP_COMPANION_CLIENT_ID = "sam-desktop-companion";
+
 /**
- * The client id of the desktop companion is the URL of this path on the SAM
- * address: each environment has its own client id.
+ * The client id of the desktop companion at the OAuth login of the app is the
+ * URL of this path on the SAM address
  */
 export const DESKTOP_COMPANION_CLIENT_ID_PATH = `${REMOTE_CONTROL_PROGRAM_RESOURCE_PATH}/desktop-companion/client-metadata.json`;
 

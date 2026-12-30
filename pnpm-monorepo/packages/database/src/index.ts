@@ -33,15 +33,8 @@ const createPrismaClient = () =>
      *   server; the confirmation token is also a primary key.
      *
      * The only reader that needs a listed secret is the Web Push send path.
-     * Nothing reads the Discord OAuth tokens back from the database.
      */
     omit: {
-      account: {
-        access_token: true,
-        refresh_token: true,
-        id_token: true,
-        session_state: true,
-      },
       webPushSubscription: {
         p256dh: true,
         auth: true,

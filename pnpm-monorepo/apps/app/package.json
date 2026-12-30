@@ -41,6 +41,7 @@
     "@radix-ui/react-tooltip": "1.4.4",
     "@sam-monorepo/api-contract": "workspace:*",
     "@sam-monorepo/application": "workspace:*",
+    "@sam-monorepo/changelog": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
     "@sam-monorepo/infrastructure": "workspace:*",
@@ -99,7 +100,6 @@
     "superjson": "2.2.7",
     "ua-parser-js": "2.0.11",
     "unist-util-visit": "5.2.0",
-    "yaml": "2.9.1",
     "yjs": "13.6.33",
     "zod": "4.6.7"
   },

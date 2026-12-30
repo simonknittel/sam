@@ -131,6 +131,7 @@ test.describe("the list_audit_events tool of the MCP server", () => {
             },
           },
           triggered_via_mcp: true,
+          client: null,
           data: {
             taskIds: ["task-b"],
             visibility: "PUBLIC",
@@ -143,6 +144,7 @@ test.describe("the list_audit_events tool of the MCP server", () => {
           created_at: ship.createdAt.toISOString(),
           created_by: null,
           triggered_via_mcp: false,
+          client: null,
           data: {
             shipId: "ship-a",
             ownerId: "citizen-a",
@@ -162,6 +164,7 @@ test.describe("the list_audit_events tool of the MCP server", () => {
             },
           },
           triggered_via_mcp: false,
+          client: null,
           data: {
             taskIds: ["task-a"],
             visibility: "PUBLIC",

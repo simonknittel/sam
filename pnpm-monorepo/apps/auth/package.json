@@ -1,0 +1,36 @@
+{
+  "name": "@sam-monorepo/auth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "fake-discord": "tsx --env-file-if-exists=.env dev/runFakeDiscord.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto-mono": "5.3.1",
+    "@opentelemetry/api": "1.9.1",
+    "@sam-monorepo/api-contract": "workspace:*",
+    "@sam-monorepo/application": "workspace:*",
+    "@sam-monorepo/database": "workspace:*",
+    "@sam-monorepo/domain": "workspace:*",
+    "@sam-monorepo/infrastructure": "workspace:*",
+    "@sam-monorepo/mcp": "workspace:*",
+    "fastify": "5.12.10",
+    "jose": "6.3.1",
+    "oidc-provider": "9.16.2",
+    "openid-client": "6.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/oidc-provider": "9.16.1",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  }
+}

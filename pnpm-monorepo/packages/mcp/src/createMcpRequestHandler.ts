@@ -4,7 +4,7 @@ import {
   hostHeaderValidationResponse,
   OAuthError,
   OAuthErrorCode,
-  requireBearerAuth,
+  verifyBearerToken,
   type AuthInfo,
   type VerifyBearerTokenOptions,
 } from "@modelcontextprotocol/server";
@@ -14,112 +14,85 @@ import {
   InvalidTokenError,
   OAuthResource,
   resolvePrincipal,
+  SigningKeyUnavailableError,
   verifyAccessToken,
   type ApplicationContext,
-  type VerifiedAccessToken,
 } from "@sam-monorepo/application";
 import {
   createSamMcpHandler,
   toAuthInfoExtra,
   type CreateSamMcpHandlerOptions,
-  type McpPrincipalExtra,
 } from "./createSamMcpHandler.js";
 
-export type McpRequestHandler = (
-  context: ApplicationContext,
-  request: Request,
-) => Promise<Response>;
+/** The access token and the principal of a request */
+export type McpAuthentication = AuthInfo;
 
-const toAuthInfo = (token: string, verifiedToken: VerifiedAccessToken) => ({
-  token,
-  clientId: verifiedToken.clientId,
-  scopes: verifiedToken.scopes,
-  expiresAt: verifiedToken.expiresAt,
-  resource: verifiedToken.resource,
-});
+/**
+ * Two steps, thus the host reads the body only for a request that the first
+ * step accepts
+ */
+export interface McpRequestHandler {
+  /**
+   * Checks the `Host` header, the access token, its connection and the
+   * permission of the user. Does not read the body.
+   *
+   * @returns the answer for a refused request
+   */
+  readonly authenticate: (
+    context: ApplicationContext,
+    request: Request,
+  ) => Promise<McpAuthentication | Response>;
+  readonly handle: (
+    request: Request,
+    authentication: McpAuthentication,
+  ) => Promise<Response>;
+}
 
-const authenticate = async (
-  context: ApplicationContext,
-  request: Request,
-  options: Omit<VerifyBearerTokenOptions, "verifier">,
+export interface CreateMcpRequestHandlerOptions extends CreateSamMcpHandlerOptions {
+  /**
+   * The context for the requests of one connected client. Its audit writer
+   * stores the client, thus the use cases do not know about it.
+   */
+  readonly createGrantContext: (grantId: string) => ApplicationContext;
+}
+
+type ChallengeOptions = Pick<
+  VerifyBearerTokenOptions,
+  "requiredScopes" | "resourceMetadataUrl"
+>;
+
+const toRefusal = (
+  { log }: ApplicationContext,
+  error: unknown,
+  challengeOptions: ChallengeOptions,
 ) => {
-  // `requireBearerAuth()` gives only the `AuthInfo`, thus the verifier keeps
-  // the verified token for the principal
-  let verifiedToken: VerifiedAccessToken | undefined;
+  if (error instanceof InvalidTokenError)
+    return bearerAuthChallengeResponse(
+      new OAuthError(OAuthErrorCode.InvalidToken, error.message),
+      challengeOptions,
+    );
 
-  const authInfo = await requireBearerAuth({
-    ...options,
-    verifier: {
-      verifyAccessToken: async (token) => {
-        try {
-          verifiedToken = await verifyAccessToken(
-            context,
-            token,
-            OAuthResource.Mcp,
-          );
-        } catch (error) {
-          if (error instanceof InvalidTokenError)
-            throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
+  // For example a request without a token
+  if (error instanceof OAuthError)
+    return bearerAuthChallengeResponse(error, challengeOptions);
 
-          // For example a missing signing key. The SDK answers `500`, but it
-          // does not log the error.
-          context.log.error("Failed to verify an MCP access token", { error });
-          throw new OAuthError(
-            OAuthErrorCode.ServerError,
-            "Internal Server Error",
-          );
-        }
-
-        return toAuthInfo(token, verifiedToken);
+  // Not `insufficient_scope`: another token does not help the user
+  if (error instanceof ForbiddenError)
+    return Response.json(
+      {
+        error: "forbidden",
+        error_description: "The user has no access to the app",
       },
-    },
-  })(request);
+      { status: 403 },
+    );
 
-  if (authInfo instanceof Response) return authInfo;
-  if (!verifiedToken)
-    throw new Error("The bearer authentication did not run the verifier");
+  log.error("Failed to authenticate an MCP request", { error });
 
-  return { authInfo, verifiedToken };
-};
+  // Not `401`: the token can be valid, and the client must not discard it
+  if (error instanceof SigningKeyUnavailableError)
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
 
-const loadPrincipal = async (
-  context: ApplicationContext,
-  verifiedToken: VerifiedAccessToken,
-  challengeOptions: Pick<
-    VerifyBearerTokenOptions,
-    "requiredScopes" | "resourceMetadataUrl"
-  >,
-): Promise<McpPrincipalExtra | Response> => {
-  try {
-    const { actor, grant } = await resolvePrincipal(context, verifiedToken);
-
-    return {
-      context,
-      actor,
-      disabledToolNames: grant.disabledToolNames,
-    };
-  } catch (error) {
-    if (error instanceof InvalidTokenError)
-      return bearerAuthChallengeResponse(
-        new OAuthError(OAuthErrorCode.InvalidToken, error.message),
-        challengeOptions,
-      );
-
-    // Not `insufficient_scope`: another token does not help the user
-    if (error instanceof ForbiddenError)
-      return Response.json(
-        {
-          error: "forbidden",
-          error_description: "The user has no access to the app",
-        },
-        { status: 403 },
-      );
-
-    context.log.error("Failed to load the principal of an MCP request", {
-      error,
-    });
-    return Response.json({ error: "server_error" }, { status: 500 });
-  }
+  return Response.json({ error: "server_error" }, { status: 500 });
 };
 
 /**
@@ -127,44 +100,69 @@ const loadPrincipal = async (
  * rebinding. The host adds only its own concerns, for example the kill switch
  * and CORS.
  */
-export const createMcpRequestHandler = (
-  options: CreateSamMcpHandlerOptions,
-): McpRequestHandler => {
+export const createMcpRequestHandler = ({
+  createGrantContext,
+  ...options
+}: CreateMcpRequestHandlerOptions): McpRequestHandler => {
   const handler = createSamMcpHandler(options);
 
-  return async (context, request) => {
-    const hostResponse = hostHeaderValidationResponse(request, [
-      context.urls.baseUrl.hostname,
-    ]);
-    if (hostResponse) return hostResponse;
+  return {
+    authenticate: async (context, request) => {
+      const { mcpResourceUrl } = context.urls;
+      const hostResponse = hostHeaderValidationResponse(request, [
+        mcpResourceUrl.hostname,
+      ]);
+      if (hostResponse) return hostResponse;
 
-    const challengeOptions = {
-      // The challenge names the scopes of the metadata document
-      requiredScopes: getProtectedResourceMetadata(context, OAuthResource.Mcp)
-        .scopes_supported,
-      resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(
-        context.urls.mcpResourceUrl,
-      ),
-    };
+      const challengeOptions: ChallengeOptions = {
+        // The challenge names the scopes of the metadata document
+        requiredScopes: getProtectedResourceMetadata(context, OAuthResource.Mcp)
+          .scopes_supported,
+        resourceMetadataUrl:
+          getOAuthProtectedResourceMetadataUrl(mcpResourceUrl),
+      };
 
-    const authentication = await authenticate(context, request, {
-      ...challengeOptions,
-      expectedResource: context.urls.mcpResourceUrl,
-    });
-    if (authentication instanceof Response) return authentication;
+      try {
+        return await verifyBearerToken(
+          request.headers.get("authorization") ?? undefined,
+          {
+            ...challengeOptions,
+            expectedResource: mcpResourceUrl,
+            verifier: {
+              verifyAccessToken: async (token) => {
+                const verifiedToken = await verifyAccessToken(
+                  context,
+                  token,
+                  OAuthResource.Mcp,
+                );
+                const grantContext = createGrantContext(verifiedToken.grantId);
+                const { actor, grant } = await resolvePrincipal(
+                  grantContext,
+                  verifiedToken,
+                );
 
-    const principal = await loadPrincipal(
-      context,
-      authentication.verifiedToken,
-      challengeOptions,
-    );
-    if (principal instanceof Response) return principal;
-
-    const authInfo: AuthInfo = {
-      ...authentication.authInfo,
-      extra: toAuthInfoExtra(principal),
-    };
-
-    return handler.fetch(request, { authInfo });
+                return {
+                  token,
+                  clientId: verifiedToken.clientId,
+                  scopes: verifiedToken.scopes,
+                  expiresAt: verifiedToken.expiresAt,
+                  resource: verifiedToken.resource,
+                  extra: toAuthInfoExtra({
+                    context: grantContext,
+                    actor,
+                    disabledToolNames: grant.disabledToolNames,
+                    disabledToolGroups: grant.disabledToolGroups,
+                  }),
+                };
+              },
+            },
+          },
+        );
+      } catch (error) {
+        return toRefusal(context, error, challengeOptions);
+      }
+    },
+    handle: (request, authentication) =>
+      handler.fetch(request, { authInfo: authentication }),
   };
 };

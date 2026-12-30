@@ -27,9 +27,11 @@ const IMPORT_SPECIFIER =
 const ALLOWED_PACKAGES = [
   "@sam-monorepo/api-contract",
   "@sam-monorepo/application",
+  "@sam-monorepo/changelog",
   "@sam-monorepo/database",
   "@sam-monorepo/domain",
   "@sam-monorepo/infrastructure",
+  "@sam-monorepo/mcp",
 ];
 
 const readImports = async () => {

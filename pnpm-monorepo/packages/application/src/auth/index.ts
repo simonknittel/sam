@@ -16,6 +16,7 @@ export {
   type DeleteOwnSessionOptions,
   type DeleteOwnSessionOutput,
 } from "./deleteOwnSession.js";
+export { getDiscordAvatarFileName } from "./discordAvatar.js";
 export {
   sendEmailConfirmation,
   type SendEmailConfirmationInput,
@@ -62,6 +63,17 @@ export {
   SESSION_USER_SELECT,
   resolveSessionIdentity,
 } from "./sessionIdentity.js";
+export {
+  DiscordSignInOutcome,
+  DiscordSignInRefusal,
+  recordDiscordSignIn,
+  signInWithDiscord,
+  type DiscordGuildMember,
+  type DiscordSignIn,
+  type DiscordSignInProfile,
+  type RecordDiscordSignInInput,
+  type SignInWithDiscordInput,
+} from "./signInWithDiscord.js";
 export {
   startAssumingUser,
   startAssumingUserInputSchema,

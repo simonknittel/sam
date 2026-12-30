@@ -16,6 +16,11 @@ export {
   type DiscordGatewayOptions,
 } from "./discord/createDiscordGateway.js";
 export {
+  createDiscordUserClient,
+  type DiscordUserClient,
+  type DiscordUserClientOptions,
+} from "./discord/createDiscordUserClient.js";
+export {
   createEventBridgeEmailRequester,
   type EventBridgeEmailRequesterOptions,
 } from "./email/createEventBridgeEmailRequester.js";
@@ -54,6 +59,10 @@ export {
   type PusherRealtimeServerOptions,
 } from "./realtime/createPusherRealtimeServer.js";
 export {
+  getPusherServerAddress,
+  type PusherServerSettings,
+} from "./realtime/getPusherServerAddress.js";
+export {
   createRelayClient,
   type RelayClientOptions,
 } from "./relay/createRelayClient.js";
@@ -75,6 +84,15 @@ export {
 export { createMeilisearchSearchEngine } from "./search/createMeilisearchSearchEngine.js";
 export { createMeilisearchSearchIndex } from "./search/createMeilisearchSearchIndex.js";
 export type { MeilisearchIndexOptions } from "./search/meilisearchIndexes.js";
+export { createRemoteKeySet } from "./signing/createRemoteKeySet.js";
+export {
+  createSigningKeyReader,
+  parseSigningKey,
+} from "./signing/createSigningKeyReader.js";
+export {
+  createConfiguredS3Storage,
+  type S3StorageSettings,
+} from "./storage/createConfiguredS3Storage.js";
 export {
   createS3Client,
   type S3ClientOptions,
@@ -84,3 +102,8 @@ export {
   type S3StorageOptions,
 } from "./storage/createS3Storage.js";
 export { createDiagLogger } from "./telemetry/createDiagLogger.js";
+export {
+  createUnleashFlags,
+  type UnleashFlags,
+  type UnleashFlagsOptions,
+} from "./unleash/createUnleashFlags.js";

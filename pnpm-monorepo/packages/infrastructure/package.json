@@ -7,7 +7,8 @@
     "./dist/*"
   ],
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./service": "./dist/service/index.js"
   },
   "scripts": {
     "postinstall": "tsc -p tsconfig.build.json",
@@ -19,18 +20,25 @@
     "@aws-sdk/client-eventbridge": "3.1190.0",
     "@aws-sdk/client-s3": "3.1190.0",
     "@aws-sdk/s3-request-presigner": "3.1190.0",
+    "@fastify/otel": "0.21.4",
     "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.223.2",
+    "@opentelemetry/sdk-node": "0.223.2",
+    "@opentelemetry/sdk-trace": "2.12.1",
     "@paralleldrive/cuid2": "3.3.0",
+    "@prisma/instrumentation": "7.10.1",
     "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
     "jose": "6.3.1",
     "pusher": "5.3.4",
+    "unleash-client": "6.12.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@sam-monorepo/wiki-editor": "workspace:*",
     "@types/node": "26.6.12",
+    "fastify": "5.12.10",
     "typescript": "7.0.2",
     "vite": "8.4.3",
     "vitest": "5.1.2"

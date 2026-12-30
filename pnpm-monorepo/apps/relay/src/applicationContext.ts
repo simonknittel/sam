@@ -9,30 +9,13 @@ import {
   createPrismaAuditWriter,
   createPusherClient,
   createPusherRealtimeServer,
+  createRemoteKeySet,
   isDatabaseAvailable,
 } from "@sam-monorepo/infrastructure";
-import {
-  createLocalJWKSet,
-  createRemoteJWKSet,
-  type JWTVerifyGetKey,
-} from "jose";
+import { createLocalJWKSet, type JWTVerifyGetKey } from "jose";
 import * as z from "zod";
 import type { RelayEnvironment } from "./env.js";
 import type { ProgramSwitch } from "./programSwitch.js";
-import { ONE_MINUTE_MILLISECONDS } from "./time.js";
-
-/** The maximum time of one request of the key set of the app */
-const KEY_SET_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
-
-/**
- * The relay service reads the key set again after this time. A new key of
- * the app is also read at once: an unknown `kid` makes `jose` read the key
- * set again (at most once in `KEY_SET_COOLDOWN_MILLISECONDS`).
- */
-const KEY_SET_MAXIMUM_AGE_MILLISECONDS = 10 * ONE_MINUTE_MILLISECONDS;
-
-/** Bounds the requests of the key set when tokens with unknown keys arrive */
-const KEY_SET_COOLDOWN_MILLISECONDS = 30_000;
 
 /** Far above the keys of the app: the current key and a key in its rotation */
 const MAXIMUM_KEY_SET_KEYS = 16;
@@ -107,16 +90,11 @@ const createKeySet = (environment: RelayEnvironment): JWTVerifyGetKey => {
     return createLocalJWKSet(keySet);
   }
 
-  return createRemoteJWKSet(
+  return createRemoteKeySet(
     new URL(
       environment.APP_JWKS_URL ??
         new URL("/.well-known/jwks.json", environment.APP_BASE_URL),
     ),
-    {
-      timeoutDuration: KEY_SET_REQUEST_TIMEOUT_MILLISECONDS,
-      cacheMaxAge: KEY_SET_MAXIMUM_AGE_MILLISECONDS,
-      cooldownDuration: KEY_SET_COOLDOWN_MILLISECONDS,
-    },
   );
 };
 
@@ -192,11 +170,11 @@ export const createRelayApplicationContext = ({
     }),
     signingKey: async () => null,
     clientMetadata: null,
-    allowInsecureLoopbackClientIds: false,
     isRemoteControlProgramTurnedOff: async () => programSwitch.isTurnedOff(),
     // This host is the relay service
     relay: null,
     connectionTokenVerificationKey: keySet,
+    accessTokenVerificationKey: null,
   };
 
   return {

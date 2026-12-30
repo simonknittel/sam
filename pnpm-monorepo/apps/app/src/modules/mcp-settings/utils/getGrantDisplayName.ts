@@ -1,4 +1,4 @@
-import type { OwnGrant } from "@sam-monorepo/application";
+import type { OwnGrant } from "@sam-monorepo/api-contract";
 
 export const getGrantDisplayName = (
   grant: Pick<OwnGrant, "customName" | "clientName">,

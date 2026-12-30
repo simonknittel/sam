@@ -37,8 +37,9 @@ const getCredentials = async (): Promise<ApiCredentials> => {
 let client: ApiClient | undefined;
 
 /**
- * The client of the API service (`apps/api`) for `createUseCaseAction()`. Each
- * request has the credentials of the user of the current request.
+ * The client of the API service (`apps/api`) for `createUseCaseAction()` and for
+ * a tRPC procedure. Each request has the credentials of the user of the current
+ * request.
  */
 export const getApiClient = () =>
   (client ??= createApiClient({

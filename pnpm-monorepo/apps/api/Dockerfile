@@ -18,18 +18,22 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/application/package.json packages/application/
+COPY packages/changelog/package.json packages/changelog/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
 COPY packages/infrastructure/package.json packages/infrastructure/
+COPY packages/mcp/package.json packages/mcp/
 COPY packages/wiki-editor/package.json packages/wiki-editor/
 RUN pnpm install --frozen-lockfile --filter "@sam-monorepo/api..." --ignore-scripts
 
 COPY tsconfig.base.json ./
 COPY packages/api-contract packages/api-contract
 COPY packages/application packages/application
+COPY packages/changelog packages/changelog
 COPY packages/database packages/database
 COPY packages/domain packages/domain
 COPY packages/infrastructure packages/infrastructure
+COPY packages/mcp packages/mcp
 COPY packages/wiki-editor packages/wiki-editor
 COPY apps/api apps/api
 # The build of packages/database generates the Prisma client
@@ -41,6 +45,11 @@ FROM dhi.io/node:26.15.1-alpine3.23@sha256:dc8d37d3f29c0fde8df18d01d2301d9d9af15
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /deploy ./
+# The version of the MCP server and the user agent of the requests to Discord
+ARG RELEASE_NUMBER
+ARG COMMIT_SHA
+ENV RELEASE_NUMBER=$RELEASE_NUMBER \
+  COMMIT_SHA=$COMMIT_SHA
 
 EXPOSE 5230
 # The limit of the heap follows the memory limit of the container, like in the

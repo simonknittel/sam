@@ -1,6 +1,6 @@
+import { parseChangelogEntries } from "@sam-monorepo/changelog";
 import { mapValues } from "lodash";
 import type { StaticImageData } from "next/image";
-import { parseChangelogEntries } from "./utils/parseChangelogEntries";
 
 /**
  * The modules, not only their default exports: with the option
@@ -13,7 +13,7 @@ interface DefaultExport<Value> {
 
 /** The rule for `*.md` in `next.config.ts` gives the text of each file */
 const ENTRY_FILES = import.meta.glob<DefaultExport<string>>("./*.md", {
-  base: "./entries",
+  base: "../../../../../packages/changelog/entries",
   query: "?raw",
   eager: true,
 });
@@ -21,10 +21,10 @@ const ENTRY_FILES = import.meta.glob<DefaultExport<string>>("./*.md", {
 /** The keys are relative to `entries/`, like the addresses in the entries */
 const ASSETS = import.meta.glob<DefaultExport<StaticImageData>>(
   "../assets/*.{png,jpg,jpeg,gif,webp,avif}",
-  { base: "./entries", eager: true },
+  { base: "../../../../../packages/changelog/entries", eager: true },
 );
 
-/** The files in `entries/`, the newest first */
+/** The entries of the package `changelog`, the newest first */
 export const CHANGELOG_ENTRIES = parseChangelogEntries(
   mapValues(ENTRY_FILES, (module) => module.default),
   mapValues(ASSETS, (module) => module.default),

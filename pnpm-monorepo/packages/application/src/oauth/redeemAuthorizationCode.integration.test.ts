@@ -1,5 +1,8 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  REMOTE_CONTROL_PROGRAM_SCOPE,
+} from "@sam-monorepo/domain";
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -14,17 +17,21 @@ import { truncateAllTables } from "../../test/database.js";
 import { createTestSigningKey } from "../../test/signingKey.js";
 import type { Actor } from "../actor.js";
 import type { SigningKey } from "../context.js";
+import { createAppLoginContext } from "./appLogin.js";
 import { createGrantWithAuthorizationCode } from "./createGrantWithAuthorizationCode.js";
+import { getDesktopCompanionClientId } from "./desktopCompanionClient.js";
 import { OAuthTokenErrorCode } from "./errors.js";
 import { redeemAuthorizationCode } from "./redeemAuthorizationCode.js";
 import { refreshAccessToken } from "./refreshAccessToken.js";
 import { hashOpaqueToken } from "./secrets.js";
 
-const CLIENT_ID = "https://client.example.com/oauth/metadata.json";
+const CLIENT_ID = getDesktopCompanionClientId(
+  createTestApplicationContext().context,
+);
 
-const REDIRECT_URI = "https://client.example.com/callback";
+const REDIRECT_URI = "http://127.0.0.1:53682/callback";
 
-const PERMISSIONS = ["login;manage", "mcp;use"];
+const PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
 const INVALID_GRANT = { error: OAuthTokenErrorCode.InvalidGrant };
 
@@ -43,12 +50,18 @@ beforeEach(async () => {
   );
   actor = createTestActor({
     userId: citizen.userId!,
+    citizen: { id: citizen.id, handle: citizen.handle },
     permissionStrings: PERMISSIONS,
   });
 });
 
-const createContext = () =>
-  createTestApplicationContext({ signingKey: async () => signingKey });
+const createContext = () => {
+  const { context, auditEvents } = createTestApplicationContext({
+    signingKey: async () => signingKey,
+  });
+
+  return { context: createAppLoginContext(context), auditEvents };
+};
 
 const createPkcePair = () => {
   const verifier = randomBytes(32).toString("base64url");
@@ -62,15 +75,12 @@ const createPkcePair = () => {
 /** The consent of the user: a grant and its authorization code */
 const authorizeClient = async () => {
   const pkce = createPkcePair();
-  const { grantId, code } = await createGrantWithAuthorizationCode(
+  const { code } = await createGrantWithAuthorizationCode(
     createContext().context,
     actor,
     {
-      client: { clientId: CLIENT_ID, clientName: "Client" },
       redirectUri: REDIRECT_URI,
       codeChallenge: pkce.challenge,
-      customName: null,
-      disabledToolNames: [],
       userAgent: null,
     },
   );
@@ -83,7 +93,7 @@ const authorizeClient = async () => {
     code_verifier: pkce.verifier,
   };
 
-  return { grantId, code, tokenRequest };
+  return { code, tokenRequest };
 };
 
 test("a token request with a wrong code_verifier gets invalid_grant and uses up the code", async () => {
@@ -109,18 +119,19 @@ test("a token request with a wrong code_verifier gets invalid_grant and uses up 
 });
 
 test("a second redemption of a code gets invalid_grant and revokes the grant with the tokens of the first redemption", async () => {
-  const { grantId, tokenRequest } = await authorizeClient();
+  const { tokenRequest } = await authorizeClient();
   const { context, auditEvents } = createContext();
 
   const tokens = await redeemAuthorizationCode(context, tokenRequest);
+  expect(tokens.scope).toBe(REMOTE_CONTROL_PROGRAM_SCOPE);
 
   await expect(
     redeemAuthorizationCode(context, tokenRequest),
   ).rejects.toMatchObject(INVALID_GRANT);
 
-  await expect(
-    prisma.oAuthGrant.findUniqueOrThrow({ where: { id: grantId } }),
-  ).resolves.toMatchObject({ revokedAt: expect.any(Date) });
+  await expect(prisma.oAuthGrant.findFirstOrThrow()).resolves.toMatchObject({
+    revokedAt: expect.any(Date),
+  });
   await expect(
     refreshAccessToken(context, {
       grant_type: "refresh_token",
@@ -133,11 +144,17 @@ test("a second redemption of a code gets invalid_grant and revokes the grant wit
   ]);
 });
 
-test("a token request with a different redirect_uri or client_id gets invalid_grant", async () => {
-  for (const mismatch of [
-    { redirect_uri: "https://client.example.com/other-callback" },
-    { client_id: "https://attacker.example.com/oauth/metadata.json" },
-  ]) {
+test("a token request with a different redirect_uri or client_id is refused", async () => {
+  for (const [mismatch, error] of [
+    [
+      { redirect_uri: "http://127.0.0.1:53683/callback" },
+      OAuthTokenErrorCode.InvalidGrant,
+    ],
+    [
+      { client_id: "https://client.example.com/oauth/metadata.json" },
+      OAuthTokenErrorCode.InvalidClient,
+    ],
+  ] as const) {
     const { tokenRequest } = await authorizeClient();
 
     await expect(
@@ -146,7 +163,7 @@ test("a token request with a different redirect_uri or client_id gets invalid_gr
         ...mismatch,
       }),
       JSON.stringify(mismatch),
-    ).rejects.toMatchObject(INVALID_GRANT);
+    ).rejects.toMatchObject({ error });
   }
 
   expect(await prisma.oAuthRefreshToken.count()).toBe(0);

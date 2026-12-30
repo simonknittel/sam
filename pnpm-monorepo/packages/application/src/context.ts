@@ -1,7 +1,7 @@
 import type { Tracer } from "@opentelemetry/api";
 import type { PrismaClientType } from "@sam-monorepo/database";
 import {
-  REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
+  REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
   type ActionResult,
   type AuditEventInput,
   type CitizenRealtimeChannel,
@@ -336,6 +336,8 @@ export interface ApplicationContext {
     readonly baseUrl: URL;
     /** The base URL without the trailing slash */
     readonly issuer: string;
+    /** The issuer of the access tokens of the OAuth clients */
+    readonly accessTokenIssuer: string;
     /**
      * The canonical URL of the MCP endpoint, the audience of the access
      * tokens of the MCP clients
@@ -355,11 +357,7 @@ export interface ApplicationContext {
    * tokens.
    */
   readonly signingKey: () => Promise<SigningKey | null>;
-  /**
-   * Null when the host does not run the OAuth authorization server (the
-   * Lambda functions). Then only the clients whose cached document is not
-   * expired are accepted.
-   */
+  /** Null for each host except the authentication service */
   readonly clientMetadata: ClientMetadataFetcher | null;
   /**
    * The Unleash flag `DisableRemoteControlProgram` of the organization. A
@@ -379,28 +377,50 @@ export interface ApplicationContext {
    * cases verify with the public key of `signingKey`.
    */
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
-  /** Permits client ids with plain HTTP on a loopback host (tests only) */
-  readonly allowInsecureLoopbackClientIds: boolean;
+  /**
+   * The keys that verify the access tokens of the authentication service. Null
+   * in a host that signs its access tokens itself: the use cases verify with
+   * the public key of `signingKey`.
+   */
+  readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
+}
+
+/** The path of the MCP endpoint of the API service */
+const MCP_RESOURCE_PATH = "/mcp";
+
+/** The public addresses of the services next to the app */
+export interface ServiceUrls {
+  readonly apiBaseUrl: string | URL;
+  readonly authBaseUrl: string | URL;
 }
 
 interface ApplicationUrlsOptions {
   readonly baseUrl: string | URL;
   readonly publicUploadBaseUrl: string;
+  /**
+   * Only a host that works with the access tokens or shows the addresses needs
+   * it. Without it, the services have the address of the app.
+   */
+  readonly services?: ServiceUrls;
 }
+
+const toIssuer = (url: URL) => url.href.replace(/\/$/, "");
 
 export const createApplicationUrls = ({
   baseUrl: baseUrlValue,
   publicUploadBaseUrl,
+  services = { apiBaseUrl: baseUrlValue, authBaseUrl: baseUrlValue },
 }: ApplicationUrlsOptions): ApplicationContext["urls"] => {
   const baseUrl = new URL(baseUrlValue);
 
   return {
     baseUrl,
-    issuer: baseUrl.href.replace(/\/$/, ""),
-    mcpResourceUrl: new URL("/api/mcp", baseUrl),
+    issuer: toIssuer(baseUrl),
+    accessTokenIssuer: toIssuer(new URL(services.authBaseUrl)),
+    mcpResourceUrl: new URL(MCP_RESOURCE_PATH, services.apiBaseUrl),
     remoteControlProgramResourceUrl: new URL(
-      REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
-      baseUrl,
+      REMOTE_CONTROL_PROGRAM_SERVICE_RESOURCE_PATH,
+      services.apiBaseUrl,
     ),
     publicUploadBaseUrl: publicUploadBaseUrl.replace(/\/+$/, ""),
   };

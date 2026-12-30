@@ -1,6 +1,8 @@
+import type { OwnGrant } from "@sam-monorepo/api-contract";
 import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { GRANT_WITH_REFRESH_TOKEN_WHERE } from "../oauth/grantWithRefreshToken.js";
 import {
   selectSwitchedOffSettings,
   toSwitchedOffMembers,
@@ -12,25 +14,6 @@ import { getOwnMcpGrantWhere } from "./ownMcpGrant.js";
  * clients that one person connects, and it keeps the list bounded.
  */
 const MAXIMUM_GRANTS = 100;
-
-export interface OwnGrant {
-  readonly id: string;
-  readonly clientId: string;
-  /**
-   * The only trusted identity of the client. The consent page shows the same
-   * value.
-   */
-  readonly clientHost: string;
-  readonly clientName: string;
-  readonly customName: string | null;
-  readonly redirectHost: string;
-  readonly userAgent: string | null;
-  readonly createdAt: Date;
-  readonly lastUsedAt: Date | null;
-  /** See `createGrantActor()` */
-  readonly adminModeEnabledAt: Date | null;
-  readonly disabledToolNames: string[];
-}
 
 /**
  * The grants of the MCP server. A grant has a refresh token from the
@@ -46,7 +29,7 @@ export const listOwnGrants = async (
   const grants = await context.prisma.oAuthGrant.findMany({
     where: {
       ...getOwnMcpGrantWhere(context, actor),
-      refreshTokens: { some: {} },
+      ...GRANT_WITH_REFRESH_TOKEN_WHERE,
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAXIMUM_GRANTS,
@@ -60,7 +43,10 @@ export const listOwnGrants = async (
       createdAt: true,
       lastUsedAt: true,
       adminModeEnabledAt: true,
-      settings: selectSwitchedOffSettings(SettingFamily.McpTool),
+      settings: selectSwitchedOffSettings(
+        SettingFamily.McpTool,
+        SettingFamily.McpToolGroup,
+      ),
     },
   });
 
@@ -77,6 +63,10 @@ export const listOwnGrants = async (
     adminModeEnabledAt: grant.adminModeEnabledAt,
     disabledToolNames: toSwitchedOffMembers(
       SettingFamily.McpTool,
+      grant.settings,
+    ),
+    disabledToolGroups: toSwitchedOffMembers(
+      SettingFamily.McpToolGroup,
       grant.settings,
     ),
   }));

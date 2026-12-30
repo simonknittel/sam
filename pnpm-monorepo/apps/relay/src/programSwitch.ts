@@ -1,7 +1,6 @@
 import type { Logger } from "@sam-monorepo/application";
-import { RemoteControlProgramUnleashFlag } from "@sam-monorepo/domain";
-import { describeError, resolveWithin } from "@sam-monorepo/infrastructure";
-import { InMemStorageProvider, Unleash, UnleashEvents } from "unleash-client";
+import { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
+import { createUnleashFlags } from "@sam-monorepo/infrastructure";
 
 /**
  * The switch of the organization: the Unleash flag
@@ -31,8 +30,8 @@ export interface SettableProgramSwitch extends ProgramSwitch {
 }
 
 /**
- * The switch in memory, with the program on at the start: the relay service
- * without the configuration of Unleash, the Unleash client and the tests
+ * The switch in memory, with the program on at the start: for the Unleash
+ * client and the tests
  */
 export const createProgramSwitch = (): SettableProgramSwitch => {
   const listeners = new Set<(isTurnedOff: boolean) => void>();
@@ -57,12 +56,10 @@ export const createProgramSwitch = (): SettableProgramSwitch => {
   };
 };
 
-/** The maximum time of one request to Unleash */
-const UNLEASH_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
-
 interface UnleashProgramSwitchOptions {
-  readonly url: string;
-  readonly token: string;
+  /** Without the URL or the token, the program is always on */
+  readonly url: string | undefined;
+  readonly token: string | undefined;
   /** The Playwright stack gives each worker its own app name */
   readonly appName: string;
   /** A change of the flag reaches the runtimes within this time */
@@ -79,60 +76,24 @@ export interface UnleashProgramSwitch extends ProgramSwitch {
 }
 
 /**
- * The switch from the Unleash client of Node.js. The client polls the flags
- * and keeps them in memory, thus each read is synchronous. The flag is a kill
- * switch: until the first answer of Unleash, and when Unleash cannot be
- * reached, the client keeps the last known value (at the start: the program
- * is on), like the app.
+ * The switch from the Unleash flag. The flag is a kill switch: until the first
+ * answer of Unleash the program is on, and when Unleash cannot be reached, the
+ * last known value stays, like in the app.
  */
-export const createUnleashProgramSwitch = ({
-  url,
-  token,
-  appName,
-  refreshIntervalMilliseconds,
-  log,
-}: UnleashProgramSwitchOptions): UnleashProgramSwitch => {
+export const createUnleashProgramSwitch = (
+  options: UnleashProgramSwitchOptions,
+): UnleashProgramSwitch => {
   const programSwitch = createProgramSwitch();
-  const ready = Promise.withResolvers<void>();
-  let isReady = false;
+  const flags = createUnleashFlags(options);
 
-  const unleash = new Unleash({
-    url,
-    appName,
-    customHeaders: { Authorization: token },
-    refreshInterval: refreshIntervalMilliseconds,
-    timeout: UNLEASH_REQUEST_TIMEOUT_MILLISECONDS,
-    // The default writes a backup file. The image has no writable folder for it.
-    storageProvider: new InMemStorageProvider(),
-  });
-
-  const update = () => {
-    // The client emits the first "changed" before "ready", and gives only the fallback before "ready"
-    if (!isReady) return;
-
-    // The client adds the app name to the context of each flag
-    const isTurnedOff = unleash.isEnabled(
-      RemoteControlProgramUnleashFlag.DisableRemoteControlProgram,
+  flags.subscribe(() => {
+    const isTurnedOff = flags.isEnabled(
+      KillSwitchUnleashFlag.DisableRemoteControlProgram,
     );
     if (!programSwitch.set(isTurnedOff)) return;
 
-    log.info("The switch of the Remote Control Program changed", {
+    options.log.info("The switch of the Remote Control Program changed", {
       isProgramTurnedOff: isTurnedOff,
-    });
-  };
-
-  unleash.on(UnleashEvents.Ready, () => {
-    isReady = true;
-    update();
-    ready.resolve();
-  });
-  unleash.on(UnleashEvents.Changed, update);
-  unleash.on(UnleashEvents.Error, (error: unknown) => {
-    log.warn("The Unleash client failed", { error: describeError(error) });
-  });
-  unleash.on(UnleashEvents.Warn, (message: unknown) => {
-    log.warn("The Unleash client sent a warning", {
-      warning: String(message),
     });
   });
 
@@ -141,13 +102,8 @@ export const createUnleashProgramSwitch = ({
     subscribe: programSwitch.subscribe,
     close: () => {
       programSwitch.close();
-      unleash.destroy();
+      flags.close();
     },
-    waitUntilReady: (timeoutMilliseconds) =>
-      resolveWithin(
-        ready.promise.then(() => true),
-        timeoutMilliseconds,
-        false,
-      ),
+    waitUntilReady: flags.waitUntilReady,
   };
 };

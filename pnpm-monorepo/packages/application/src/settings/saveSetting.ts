@@ -8,49 +8,35 @@ import {
   genericSettingKeySchema,
   oauthGrantIdSchema,
   resolveKnownSettingKey,
-  settingKeySchema,
 } from "./settingInput.js";
 import { requireSettingReferences } from "./settingReferences.js";
 import { writeSettings } from "./writeSettings.js";
 
-const createSaveSettingInputSchema = (keySchema: typeof settingKeySchema) =>
-  z
-    .object({
-      key: keySchema,
-      value: z
-        .unknown()
-        .describe("The new value. The key gives its schema and its default."),
-      oauth_grant_id: oauthGrantIdSchema,
-    })
-    .transform((input, context) => {
-      const { definition } = resolveKnownSettingKey(input.key);
-      const value = definition.schema.safeParse(input.value);
-      if (!value.success) {
-        context.issues.push({
-          code: "custom",
-          message: "The value does not fit the setting",
-          path: ["value"],
-          input: input.value,
-        });
-
-        return z.NEVER;
-      }
-
-      return { ...input, value: value.data };
-    });
-
 /** The generic save, see `genericSettingKeySchema` */
-export const saveSettingInputSchema = createSaveSettingInputSchema(
-  genericSettingKeySchema,
-);
+export const saveSettingInputSchema = z
+  .object({
+    key: genericSettingKeySchema,
+    value: z
+      .unknown()
+      .describe("The new value. The key gives its schema and its default."),
+    oauth_grant_id: oauthGrantIdSchema,
+  })
+  .transform((input, context) => {
+    const { definition } = resolveKnownSettingKey(input.key);
+    const value = definition.schema.safeParse(input.value);
+    if (!value.success) {
+      context.issues.push({
+        code: "custom",
+        message: "The value does not fit the setting",
+        path: ["value"],
+        input: input.value,
+      });
 
-/**
- * Also accepts a key of a family without a closed list of members. Only for a
- * host that checks that the member exists, for example the MCP tools with the
- * catalog of the MCP package.
- */
-export const saveHostCheckedSettingInputSchema =
-  createSaveSettingInputSchema(settingKeySchema);
+      return z.NEVER;
+    }
+
+    return { ...input, value: value.data };
+  });
 
 export type SaveSettingInput = z.output<typeof saveSettingInputSchema>;
 
@@ -61,7 +47,11 @@ export interface SaveSettingOutput {
   readonly changed: boolean;
 }
 
-/** See `resolveSettingOwner()` for the checks */
+/**
+ * See `resolveSettingOwner()` for the checks. For a key of a family without a
+ * closed list of members, the host checks first that the member exists (see
+ * `genericSettingKeySchema`).
+ */
 export const saveSetting = (
   context: ApplicationContext,
   actor: Actor,

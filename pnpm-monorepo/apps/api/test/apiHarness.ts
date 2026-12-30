@@ -2,6 +2,7 @@ import {
   createApiClient,
   type ApiCredentials,
 } from "@sam-monorepo/api-contract/client";
+import { createApplicationUrls } from "@sam-monorepo/application";
 import { prisma } from "@sam-monorepo/database";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
@@ -15,26 +16,43 @@ import { createPendingWork } from "../src/pendingWork.js";
 export { TEST_NOW } from "../../../packages/application/test/applicationContext.js";
 export { truncateAllTables } from "../../../packages/application/test/database.js";
 
-const SERVICE_CREDENTIAL = "test-service-credential";
+export const SERVICE_CREDENTIAL = "test-service-credential";
 
 const ONE_HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
+/** The public host of the service is the host of the test requests */
+export const API_URLS = createApplicationUrls({
+  baseUrl: "https://sam.example.com",
+  publicUploadBaseUrl: "https://uploads.example.com",
+  services: {
+    apiBaseUrl: "http://127.0.0.1",
+    authBaseUrl: "https://sam-auth.example.com",
+  },
+});
+
 type StartOptions = Parameters<typeof createTestApplicationContext>[0] & {
   readonly isHealthy?: boolean;
+  readonly isMcpServerTurnedOff?: () => boolean;
 };
 
 /** The service on a free port, and the client of the app for a session */
 export const startApi = async ({
   isHealthy = true,
+  isMcpServerTurnedOff = () => false,
   ...contextOptions
 }: StartOptions = {}) => {
-  const testContext = createTestApplicationContext(contextOptions);
+  const testContext = createTestApplicationContext({
+    urls: API_URLS,
+    ...contextOptions,
+  });
   const pendingWork = createPendingWork(testContext.context.log);
   const server = await createServer({
     context: testContext.context,
     serviceCredential: SERVICE_CREDENTIAL,
     isHealthy: async () => isHealthy,
     pendingWork,
+    isMcpServerTurnedOff,
+    releaseVersion: "test",
   });
   const baseUrl = await server.listen({ port: 0, host: "127.0.0.1" });
 

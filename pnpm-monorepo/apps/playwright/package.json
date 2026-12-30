@@ -16,6 +16,7 @@
     "@sam-monorepo/infrastructure": "workspace:*",
     "@testcontainers/postgresql": "12.2.3",
     "@types/node": "26.6.12",
+    "jose": "6.3.1",
     "testcontainers": "12.2.3",
     "typescript": "7.0.2"
   }

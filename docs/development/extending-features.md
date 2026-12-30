@@ -20,7 +20,7 @@ For the scopes, see [Settings](../architecture/settings.md).
 4. Show the setting:
    - A personal setting that is a switch: use `SettingSwitch` in a `SettingSwitchesForm`.
    - An admin setting: give it a `tile`. An admin setting without a matching input type needs its own tile, which saves through `SettingSaveForm`.
-5. For a family without a closed list of members (`members.all` is null), the generic saves refuse the keys. Its host must check that the member exists, and then save with `saveHostCheckedSettingInputSchema` (example: `updateMcpToolSetting`).
+5. For a family without a closed list of members (`members.all` is null), the generic saves refuse the keys. Its host must check that the member exists before it calls `saveSetting()` (example: `setOwnGrantToolRoute` in [mcpGrants.ts](../../pnpm-monorepo/apps/api/src/routes/mcpGrants.ts)).
 
 ## Add a notification kind
 

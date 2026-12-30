@@ -25,6 +25,7 @@ import { getSeriesByManufacturerId } from "./routers/manufacturer/getSeriesByMan
 import { list as listOnSiteNotifications } from "./routers/onSiteNotifications/list";
 import { unreadCount as countUnreadOnSiteNotifications } from "./routers/onSiteNotifications/unreadCount";
 import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
+import { getDesktopCompanionSignIns } from "./routers/remoteControlProgram/getDesktopCompanionSignIns";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
 import { listActionRequests } from "./routers/remoteControlProgram/listActionRequests";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
@@ -102,6 +103,7 @@ export const appRouter = createTRPCRouter({
   }),
   remoteControlProgram: createTRPCRouter({
     endWatchLease,
+    getDesktopCompanionSignIns,
     getSharingPopover,
     listActionRequests,
     listOwnRuntimes,

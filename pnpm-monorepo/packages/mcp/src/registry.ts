@@ -18,6 +18,7 @@ import type { CatalogTool, ToolRequestScope } from "./toolDefinition.js";
 
 export interface RegisterToolsOptions {
   readonly disabledToolNames: readonly string[];
+  readonly disabledToolGroups: readonly string[];
 }
 
 /** The order of the registration is the order of `tools/list` */
@@ -25,11 +26,15 @@ export const registerTools = (
   server: McpServer,
   context: ApplicationContext,
   actor: Actor,
-  { disabledToolNames }: RegisterToolsOptions,
+  { disabledToolNames, disabledToolGroups }: RegisterToolsOptions,
 ) => {
   const disabledNames = new Set(disabledToolNames);
+  const disabledGroups = new Set(disabledToolGroups);
   const tools = TOOL_CATALOG.filter(
-    (tool) => !disabledNames.has(tool.name) && tool.isVisible(actor),
+    (tool) =>
+      !disabledNames.has(tool.name) &&
+      !disabledGroups.has(tool.group) &&
+      tool.isVisible(actor),
   );
   const scope: ToolRequestScope = {
     availableTools: tools.map(toToolCatalogEntry),

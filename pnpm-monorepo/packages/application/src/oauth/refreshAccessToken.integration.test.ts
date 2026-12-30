@@ -12,15 +12,19 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { createTestSigningKey } from "../../test/signingKey.js";
 import type { SigningKey } from "../context.js";
+import { createAppLoginContext } from "./appLogin.js";
 import {
   REFRESH_TOKEN_GRACE_TIME_IN_MILLISECONDS,
   REFRESH_TOKEN_LIFETIME_IN_MILLISECONDS,
 } from "./constants.js";
+import { getDesktopCompanionClientId } from "./desktopCompanionClient.js";
 import { OAuthTokenErrorCode } from "./errors.js";
 import { refreshAccessToken } from "./refreshAccessToken.js";
 import { createOpaqueToken, hashOpaqueToken } from "./secrets.js";
 
-const CLIENT_ID = "https://client.example.com/oauth/metadata.json";
+const CLIENT_ID = getDesktopCompanionClientId(
+  createTestApplicationContext().context,
+);
 
 let signingKey: SigningKey;
 let grantId: string;
@@ -34,7 +38,7 @@ beforeEach(async () => {
 
   const citizen = await createCitizenWithPermissions(
     "client-user",
-    ["login;manage", "mcp;use"],
+    ["login;manage", "remoteControlProgram;use"],
     [],
     CLEARED_USER,
   );
@@ -43,9 +47,9 @@ beforeEach(async () => {
       userId: citizen.userId!,
       clientId: CLIENT_ID,
       clientName: "Client",
-      redirectHost: "client.example.com",
-      scope: "mcp",
-      resource: "https://sam.example.com/api/mcp",
+      redirectHost: "127.0.0.1",
+      scope: "remote_control_program",
+      resource: "https://sam.example.com/api/remote-control-program",
     },
   }));
 
@@ -69,7 +73,7 @@ const refresh = (refreshToken: string, millisecondsAfterNow = 0) => {
       signingKey: async () => signingKey,
     });
 
-  return refreshAccessToken(context, {
+  return refreshAccessToken(createAppLoginContext(context), {
     grant_type: "refresh_token",
     refresh_token: refreshToken,
     client_id: CLIENT_ID,

@@ -4,13 +4,15 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String?   @db.Text
-  access_token      String?   @db.Text
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?   @db.Text
-  session_state     String?
+  /// The columns with `@ignore` are always NULL. SAM uses the Discord tokens
+  /// only during the login and does not store them.
+  refresh_token     String?   @ignore @db.Text
+  access_token      String?   @ignore @db.Text
+  expires_at        Int?      @ignore
+  token_type        String?   @ignore
+  scope             String?   @ignore
+  id_token          String?   @ignore @db.Text
+  session_state     String?   @ignore
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt         DateTime? @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime? @db.Timestamptz(3)

@@ -7,7 +7,6 @@ export {
   type SettingOutput,
 } from "./findSettings.js";
 export {
-  saveHostCheckedSettingInputSchema,
   saveSetting,
   saveSettingInputSchema,
   type SaveSettingInput,

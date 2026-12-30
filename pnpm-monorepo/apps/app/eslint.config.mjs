@@ -45,7 +45,10 @@ const useCasesOnlyMessage =
  * `getRequestApiClient()` or with `apiRequest` of `createUseCaseAction()`.
  */
 const apiServiceModules = [
+  "src/modules/mcp-settings/**",
   "src/modules/penalty-points/**",
+  "src/modules/remote-control-program/actions/revokeDesktopCompanionSignIn.ts",
+  "src/modules/remote-control-program/queries/getDesktopCompanionSignIns.ts",
   "src/modules/tasks/queries/getMyAssignedTasks.ts",
 ];
 

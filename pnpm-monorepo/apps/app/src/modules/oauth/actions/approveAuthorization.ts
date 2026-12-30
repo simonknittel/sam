@@ -2,7 +2,6 @@
 
 import { createAuthenticatedAction } from "@/modules/actions/utils/createAction";
 import {
-  getApplicationContext,
   mapApplicationErrorToActionResponse,
   toActor,
 } from "@/modules/application";
@@ -12,45 +11,31 @@ import {
   createGrantWithAuthorizationCode,
   validateAuthorizationRequest,
 } from "@sam-monorepo/application";
-import { isCatalogToolName } from "@sam-monorepo/mcp";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  approveFormSchema,
   ASSUMED_USER_MESSAGE,
-  ConsentAvailability,
+  CONSENT_UNAVAILABLE_MESSAGE,
+  consentFormSchema,
   getClientErrorMessage,
-  getConsentAvailability,
-  getConsentUnavailableMessage,
-  parseApproveFormData,
+  isConsentAvailable,
 } from "../utils/consent";
-import { getOAuthResourceOfClientParameter } from "../utils/isOAuthResourceTurnedOff";
+import { getLoginContext } from "../utils/getLoginContext";
 
 /** Validates the request again: the form fields come from the browser */
 export const approveAuthorization = createAuthenticatedAction(
   "approveAuthorization",
-  approveFormSchema,
+  consentFormSchema,
   async (formData, authentication, data, t) => {
     // The grant must belong to the user who gives the consent
     if (authentication.session.assumedByAdminId)
       return { error: ASSUMED_USER_MESSAGE, requestPayload: formData };
 
-    const {
-      custom_name: customName,
-      disabled_tool_names: disabledToolNames,
-      ...parameters
-    } = data;
-    const resource = getOAuthResourceOfClientParameter(parameters.client_id);
-    if (
-      (await getConsentAvailability(resource)) !== ConsentAvailability.Available
-    )
-      return {
-        error: getConsentUnavailableMessage(resource),
-        requestPayload: formData,
-      };
+    if (!(await isConsentAvailable()))
+      return { error: CONSENT_UNAVAILABLE_MESSAGE, requestPayload: formData };
 
-    const context = getApplicationContext();
-    const validation = await validateAuthorizationRequest(context, parameters);
+    const context = getLoginContext();
+    const validation = validateAuthorizationRequest(context, data);
 
     switch (validation.kind) {
       case AuthorizationRequestValidationKind.Valid: {
@@ -61,10 +46,6 @@ export const approveAuthorization = createAuthenticatedAction(
             await toActor(authentication.session),
             {
               ...validation,
-              customName: customName ?? null,
-              // A tool that a release removed after the page loaded does
-              // not stop the consent
-              disabledToolNames: disabledToolNames.filter(isCatalogToolName),
               userAgent: (await headers()).get("user-agent"),
             },
           ));
@@ -101,5 +82,4 @@ export const approveAuthorization = createAuthenticatedAction(
         );
     }
   },
-  { parseFormData: parseApproveFormData },
 );

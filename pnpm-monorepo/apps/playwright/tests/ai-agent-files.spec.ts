@@ -36,9 +36,10 @@ interface SkillDiscoveryIndex {
 test.describe("the files for AI agents", () => {
   test("the Claude marketplace is public and gives the digest of the plugin archive", async ({
     request,
+    stack,
   }) => {
     const marketplaceResponse = await request.get(
-      "/api/ai-agents/claude/marketplace.json",
+      `${stack.apiUrl}/ai-agents/claude/marketplace.json`,
     );
     expect(marketplaceResponse.status()).toBe(200);
     const marketplace = (await marketplaceResponse.json()) as ClaudeMarketplace;
@@ -54,9 +55,10 @@ test.describe("the files for AI agents", () => {
 
   test("the skill index is public and gives the digest of each skill archive", async ({
     request,
+    stack,
   }) => {
     const indexResponse = await request.get(
-      "/.well-known/agent-skills/index.json",
+      `${stack.apiUrl}/.well-known/agent-skills/index.json`,
     );
     expect(indexResponse.status()).toBe(200);
     const index = (await indexResponse.json()) as SkillDiscoveryIndex;

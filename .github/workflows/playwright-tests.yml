@@ -1,7 +1,7 @@
 name: Playwright tests
 
 # The paths cover everything the test stack is built from: the images of the
-# app, API, collab and relay (built from the checkout), the workspace packages, and
+# app, API, login, collab and relay (built from the checkout), the workspace packages, and
 # the workspace plumbing. Lambda- or scripts-only changes don't run the suite.
 on:
   pull_request:
@@ -15,6 +15,7 @@ on:
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/collab/**
       - pnpm-monorepo/apps/api/**
+      - pnpm-monorepo/apps/auth/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/playwright/**
       - pnpm-monorepo/packages/**
@@ -32,6 +33,7 @@ on:
       - pnpm-monorepo/apps/app/**
       - pnpm-monorepo/apps/collab/**
       - pnpm-monorepo/apps/api/**
+      - pnpm-monorepo/apps/auth/**
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/playwright/**
       - pnpm-monorepo/packages/**

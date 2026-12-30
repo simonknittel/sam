@@ -67,6 +67,16 @@ const isOriginUrl = (value: string) => {
   return !username && !password && pathname === "/" && !search && !hash;
 };
 
+const originUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .check(
+    z.refine(isEncryptedOrLoopbackUrl, "must use https unless it is loopback"),
+    z.refine(
+      isOriginUrl,
+      "must be an origin, without a path, a query, a fragment or user information",
+    ),
+  );
+
 /**
  * The server reads all settings when it starts, thus one build works for each
  * environment. Give a setting to the browser through the props of a server
@@ -195,6 +205,17 @@ export const env = createEnv({
         ? internalUrlSchema
         : z._default(internalUrlSchema, "http://localhost:5230"),
     /**
+     * The public addresses of the API service and of the authentication service
+     */
+    API_PUBLIC_URL:
+      process.env.NODE_ENV === "production"
+        ? originUrlSchema
+        : z._default(originUrlSchema, "http://localhost:5230"),
+    AUTH_PUBLIC_URL:
+      process.env.NODE_ENV === "production"
+        ? originUrlSchema
+        : z._default(originUrlSchema, "http://localhost:5240"),
+    /**
      * Shared secret with the API service. It identifies the app, see
      * docs/development/setup-test-and-production.md
      */
@@ -245,7 +266,8 @@ export const env = createEnv({
     MEILISEARCH_DISABLE_MEANING: z.optional(z.enum(["1"])),
     /**
      * Base64-encoded PKCS#8 PEM of an ES256 (P-256) private key. It signs the
-     * embed tokens and the MCP access tokens, and both are disabled if unset.
+     * embed tokens, the connection tokens of the Remote Control Program and the
+     * access tokens of the desktop companion. All are disabled if unset.
      * For the generation and the reason for one key per environment, see
      * docs/development/setup-local-machine.md.
      */
@@ -259,25 +281,7 @@ export const env = createEnv({
      * it with the path of the dashboard. User information is refused, because
      * each viewer would see it in the frame URL.
      */
-    STATISTICS_GRAFANA_URL: z.optional(
-      z
-        .url({ protocol: /^https?$/ })
-        .check(
-          z.refine(
-            isEncryptedOrLoopbackUrl,
-            "must use https unless it is loopback",
-          ),
-          z.refine(
-            isOriginUrl,
-            "must be an origin, without a path, a query, a fragment or user information",
-          ),
-        ),
-    ),
-    /**
-     * Only for the Playwright stack. Never set it in a deployment: it weakens
-     * the SSRF protection of the document fetch (see docs/architecture/mcp-server.md).
-     */
-    OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS: z.optional(z.enum(["1"])),
+    STATISTICS_GRAFANA_URL: z.optional(originUrlSchema),
     CARE_BEAR_SHOOTER_BUILD_URL: z.optional(z.url()),
     DOWNLOADS_BASE_URL: z.optional(z.url()),
     DOWNLOADS_BASE_URL_2: z.optional(z.url()),

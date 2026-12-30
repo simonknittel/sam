@@ -48,6 +48,18 @@ pnpm run dev:api
 
 The service starts again after a change of its source and after a build of a workspace package. The `up.sh` script of the [run-app skill](../../.agents/skills/run-app/SKILL.md) also starts it.
 
+### Authentication service
+
+The AI agents and the desktop companion sign in through the [authentication service](../architecture/authentication-service.md). You need it only to work on them. Copy `pnpm-monorepo/apps/auth/.env.example` to `.env` in the same directory, set `AUTH_SIGNING_KEYS`, and start the service and its fake Discord:
+
+```sh
+cd pnpm-monorepo
+pnpm run dev:auth
+pnpm --filter @sam-monorepo/auth run fake-discord
+```
+
+The fake Discord lists the admins of the local database, like the [development login](#development-login). The `up.sh` script of the [run-app skill](../../.agents/skills/run-app/SKILL.md) also starts both.
+
 ### Wiki realtime collaboration
 
 Wiki edits go through the `sam-collab` container. Keep the defaults of `COLLAB_JWT_SECRET` and `COLLAB_URL` from `.env.example`. Without these variables, the wiki is read-only, also in a deployment. After a change in `pnpm-monorepo/apps/collab`, run `docker compose build sam-collab`. Or run the server without Docker: `pnpm --filter @sam-monorepo/collab run dev` (with `pnpm-monorepo/apps/collab/.env`, see its [.env.example](../../pnpm-monorepo/apps/collab/.env.example)).
@@ -90,7 +102,7 @@ The hits by meaning are off locally, because their language model needs 2.3 GB o
 
 ### Feature flags (Unleash)
 
-The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_*` defaults from `.env.example`. `docker compose up` creates all flags of the `UNLEASH_FLAG` enum, disabled. Toggle them at <http://localhost:4242> (`admin` / `unleash4all`). Without the `UNLEASH_*` variables, all flags are disabled.
+The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_*` defaults from `.env.example`. `docker compose up` creates all flags of the `UNLEASH_FLAG` and `KillSwitchUnleashFlag` enums, disabled. Toggle them at <http://localhost:4242> (`admin` / `unleash4all`). Without the `UNLEASH_*` variables, all flags are disabled.
 
 ### Tracing and logs (OpenTelemetry)
 

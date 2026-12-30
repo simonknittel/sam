@@ -8,19 +8,17 @@ import {
   DEVELOPMENT_SESSION_TOKEN_COOKIE,
   SESSION_TOKEN_COOKIE_NAMES,
 } from "@/modules/auth/utils/sessionTokenCookie";
-import { getDiscordAvatar } from "@/modules/discord/utils/getDiscordAvatar";
-import { getDiscordTwoFactorEnabled } from "@/modules/discord/utils/getDiscordTwoFactorEnabled";
-import { getGuildMember } from "@/modules/discord/utils/getGuildMember";
-import type { GuildMember } from "@/modules/discord/utils/schemas";
 import { log } from "@/modules/logging";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import {
+  DiscordSignInOutcome,
   hasBirthdayTodaySafely,
-  linkCitizenOfSignedInUser,
+  recordDiscordSignIn,
   resolveSessionIdentity,
   sendDueFleetUpdateReminder,
   sendEmailConfirmation,
   SESSION_USER_SELECT,
+  signInWithDiscord,
   triggerNotificationsAfterSave,
   type EffectiveRoles,
 } from "@sam-monorepo/application";
@@ -31,7 +29,6 @@ import {
   type UserRole,
 } from "@sam-monorepo/database/client";
 import {
-  ACTIVE_CITIZEN_WHERE,
   comparePermissionSets,
   getLocalDateKey,
   isMissingTwoFactorAuthentication,
@@ -40,6 +37,7 @@ import {
   USER_AGENT_MAXIMUM_LENGTH,
   type PermissionSet,
 } from "@sam-monorepo/domain";
+import { createDiscordUserClient } from "@sam-monorepo/infrastructure";
 import {
   getServerSession,
   type CallbacksOptions,
@@ -47,7 +45,11 @@ import {
   type NextAuthOptions,
   type Session,
 } from "next-auth";
-import type { AdapterSession, AdapterUser } from "next-auth/adapters";
+import type {
+  AdapterAccount,
+  AdapterSession,
+  AdapterUser,
+} from "next-auth/adapters";
 import DiscordProvider, {
   type DiscordProfile,
 } from "next-auth/providers/discord";
@@ -248,154 +250,65 @@ const recordFirstVisitOfTheDay = async (
   }
 };
 
-const signInWithDiscord = async ({
+const discordUserClient = createDiscordUserClient({
+  apiBaseUrl: env.DISCORD_API_BASE_URL,
+  guildId: env.DISCORD_GUILD_ID,
+});
+
+const signIn = async ({
   user,
   account,
   profile,
 }: Parameters<CallbacksOptions["signIn"]>[0]) => {
-  if (!profile) throw new Error("Missing profile");
+  if (!account?.access_token)
+    throw new Error("The access token of Discord is missing");
 
-  /**
-   * NextAuth calls this callback before it creates a new user, and it does not
-   * tell whether the user exists.
-   */
-
-  log.info("Login attempt", {
-    accountProvider: account?.provider,
-    accountProviderAccountId: account?.providerAccountId,
-    profileEmail: profile.email,
+  const { access_token: accessToken, providerAccountId: discordUserId } =
+    account;
+  const discordProfile = profile as DiscordProfile;
+  const result = await signInWithDiscord(getApplicationContext(), {
+    profile: {
+      id: discordUserId,
+      email: discordProfile.email || null,
+      avatarHash: discordProfile.avatar,
+      // The scope `identify` gives the value. The type is only an assumption.
+      twoFactorEnabled:
+        typeof discordProfile.mfa_enabled === "boolean"
+          ? discordProfile.mfa_enabled
+          : null,
+    },
+    readGuildMember: () =>
+      discordUserClient.readGuildMember({ accessToken, discordUserId }),
   });
 
-  const existingUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { id: true, bannedAt: true, discordTwoFactorEnabled: true },
-  });
+  switch (result.outcome) {
+    case DiscordSignInOutcome.Refused:
+      return getLoginErrorPath(LoginError[result.refusal]);
 
-  if (!account) throw new Error("account is missing");
-  if (!account.access_token) throw new Error("account.access_token is missing");
+    // NextAuth creates a new session when the session of the cookie is gone
+    case DiscordSignInOutcome.KnownUser:
+      return true;
 
-  if (existingUser?.bannedAt) {
-    log.info("Banned user attempted to log in", {
-      userId: user.id,
-    });
+    case DiscordSignInOutcome.UnknownUser: {
+      if (await hasSessionOfRequest()) {
+        log.info("Refused the link of a different Discord account", {
+          accountProviderAccountId: discordUserId,
+        });
+        return false;
+      }
 
-    await getApplicationContext().audit.create([
-      {
-        type: AuditEventType.USER_LOGIN_BLOCKED,
-        data: {
-          userId: user.id,
-        },
-        createdById: user.id,
-      },
-    ]);
+      // NextAuth calls this callback before it creates the user from `user`
+      const { newUser } = result;
+      user.email = newUser.email;
+      user.image = newUser.image;
+      user.discordTwoFactorEnabled = newUser.discordTwoFactorEnabled;
+      user.name = newUser.name;
+      return true;
+    }
 
-    return getLoginErrorPath(LoginError.UserBanned);
+    default:
+      throw new Error(`Unknown sign-in: ${result satisfies never}`);
   }
-
-  if (!existingUser && (await hasSessionOfRequest())) {
-    log.info("Refused the link of a different Discord account", {
-      accountProviderAccountId: account.providerAccountId,
-    });
-    return false;
-  }
-
-  // A Discord account that was made with a phone number has no email address
-  if (!profile.email) {
-    log.info("Discord account without an email address attempted to log in", {
-      accountProviderAccountId: account.providerAccountId,
-    });
-    return getLoginErrorPath(LoginError.DiscordEmailMissing);
-  }
-
-  let guildMember: GuildMember | null;
-  try {
-    guildMember = await getGuildMember(account.access_token);
-  } catch (error) {
-    log.warn("Failed to get the guild member from Discord", {
-      userId: user.id,
-      error,
-    });
-    return getLoginErrorPath(LoginError.DiscordUnavailable);
-  }
-
-  if (!guildMember) {
-    log.info("User not member of the Discord guild", {
-      userId: user.id,
-    });
-    return getLoginErrorPath(LoginError.NotGuildMember);
-  }
-
-  const email = profile.email.toLocaleLowerCase();
-  const avatar = getDiscordAvatar(profile as DiscordProfile, guildMember);
-  const discordTwoFactorEnabled = getDiscordTwoFactorEnabled(profile);
-
-  if (existingUser) {
-    /**
-     * The status belongs to the user, thus it also applies to the older
-     * sessions. A session from before the two-factor authentication can
-     * belong to a different person, for example after a phished
-     * password. Thus these sessions end when a login confirms the
-     * two-factor authentication. NextAuth then creates a new session for
-     * this login, because the session of the cookie is gone.
-     */
-    const endsOlderSessions =
-      discordTwoFactorEnabled === true &&
-      existingUser.discordTwoFactorEnabled !== true;
-
-    await prisma.$transaction([
-      ...(endsOlderSessions
-        ? [prisma.session.deleteMany({ where: { userId: user.id } })]
-        : []),
-
-      prisma.account.update({
-        where: {
-          provider_providerAccountId: {
-            provider: account.provider,
-            providerAccountId: account.providerAccountId,
-          },
-        },
-        data: {
-          refresh_token: account.refresh_token,
-          access_token: account.access_token,
-          expires_at: account.expires_at,
-          scope: account.scope,
-          updatedAt: new Date(),
-        },
-      }),
-
-      prisma.user.update({
-        where: {
-          id: user.id,
-        },
-        data: {
-          email,
-          image: avatar,
-          discordTwoFactorEnabled,
-          updatedAt: new Date(),
-        },
-      }),
-    ]);
-
-    return true;
-  }
-
-  user.email = email;
-  user.image = avatar;
-  user.discordTwoFactorEnabled = discordTwoFactorEnabled;
-  user.name = null;
-
-  if (!("id" in profile) || !profile.id)
-    throw new Error("profile.id is missing");
-
-  /** The columns hold the latest confirmed Discord ID and handle */
-  const citizen = await prisma.citizen.findFirst({
-    where: { discordId: profile.id, ...ACTIVE_CITIZEN_WHERE },
-    select: { id: true, handle: true },
-  });
-
-  if (citizen) user.name = citizen.handle || citizen.id;
-
-  return true;
 };
 
 export const authOptions: NextAuthOptions = {
@@ -489,7 +402,7 @@ export const authOptions: NextAuthOptions = {
 
     signIn: async (parameters) => {
       try {
-        return await signInWithDiscord(parameters);
+        return await signIn(parameters);
       } catch (error) {
         // Else next-auth puts the message of the error into the URL
         log.error("Failed to sign in", { error });
@@ -520,6 +433,19 @@ export const authOptions: NextAuthOptions = {
     },
 
     createSession,
+
+    // The adapter would also store the tokens of Discord
+    linkAccount: async ({
+      userId,
+      type,
+      provider,
+      providerAccountId,
+    }: AdapterAccount) => {
+      await prisma.account.create({
+        data: { userId, type, provider, providerAccountId },
+        select: { id: true },
+      });
+    },
   },
 
   providers: [
@@ -569,46 +495,13 @@ export const authOptions: NextAuthOptions = {
   },
 
   events: {
-    signIn: async (message) => {
-      /**
-       * A failed link does not stop the sign-in, because next-auth catches
-       * the errors of the events. The system log must show the login also
-       * then.
-       */
-      if (message.account?.provider === "discord") {
-        try {
-          await linkCitizenOfSignedInUser(
-            { prisma },
-            message.user.id,
-            message.account.providerAccountId,
-          );
-        } catch (error) {
-          log.error("Failed to link the citizen of the signed-in user", {
-            userId: message.user.id,
-            error,
-          });
-        }
-      }
+    signIn: async ({ user, account }) => {
+      if (!account) throw new Error("The Discord account is missing");
 
-      await getApplicationContext().audit.create([
-        {
-          type: AuditEventType.USER_LOGIN_V3,
-          data: {
-            userId: message.user.id,
-            userEmail: message.user.email,
-            userName: message.user.name,
-            /**
-             * The profile of this event comes from `profile()` of the
-             * provider and does not have `mfa_enabled`. The user comes from
-             * the database after the sign-in callback, thus it has the
-             * status of this login.
-             */
-            discordTwoFactorEnabled:
-              message.user.discordTwoFactorEnabled ?? null,
-          },
-          createdById: message.user.id,
-        },
-      ]);
+      await recordDiscordSignIn(getApplicationContext(), {
+        userId: user.id,
+        discordUserId: account.providerAccountId,
+      });
     },
 
     signOut: async (message) => {

@@ -25,6 +25,18 @@ test("the log renders its events and the filters narrow the table", async ({
   const otherUser = await createCitizen(prisma, { handle: "zweitnutzer" });
   const role = await createCitizen(prisma, { handle: "rollen-halter" });
 
+  const connection = await prisma.oAuthGrant.create({
+    data: {
+      userId: admin.user.id,
+      clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+      clientName: "Claude Code",
+      customName: "Laptop",
+      redirectHost: "localhost",
+      scope: "mcp",
+      resource: "https://api.example.com/mcp",
+    },
+  });
+
   await prisma.auditEvent.createMany({
     data: [
       /** Some stored events hold their data as a JSON string. */
@@ -51,6 +63,13 @@ test("the log renders its events and the filters narrow the table", async ({
         },
         createdById: admin.user.id,
         triggeredViaMcp: true,
+        oauthGrantId: connection.id,
+      },
+      {
+        type: "TASK_DELETED",
+        data: { taskId: "aufgabe-0", title: "Alte Aufgabe" },
+        createdById: admin.user.id,
+        triggeredViaMcp: true,
       },
       {
         type: "TASK_READ",
@@ -74,11 +93,13 @@ test("the log renders its events and the filters narrow the table", async ({
   await expect(page.getByText("MANUFACTURER_CREATED")).toBeVisible();
   await expect(rowOfType("TASK_READ")).toHaveCount(0);
 
-  const mcpMark = (type: string) =>
-    rowOfType(type).getByRole("cell", { name: "Ja", exact: true });
-  await expect(mcpMark("TASK_CREATED")).toHaveCount(1);
-  await expect(mcpMark("ROLE_CREATED")).toHaveCount(0);
-  await expect(mcpMark("MANUFACTURER_CREATED")).toHaveCount(0);
+  const clientCell = (type: string, name: string) =>
+    rowOfType(type).getByRole("cell", { name, exact: true });
+  await expect(clientCell("TASK_CREATED", "Laptop (Claude Code)")).toHaveCount(
+    1,
+  );
+  // From before the authentication service
+  await expect(clientCell("TASK_DELETED", "MCP")).toHaveCount(1);
 
   const fromDate = dateParam(new Date(Date.now() - 5 * ONE_DAY_MS));
   await fillUntilUrl(
@@ -91,6 +112,11 @@ test("the log renders its events and the filters narrow the table", async ({
     page.getByText("Manufacturer Drake created (hersteller-1)"),
   ).not.toBeVisible();
   await expect(page.getByText('Role created: "Aufklärer"')).toBeVisible();
+
+  await page.goto(`/app/system-log?connectionId=${connection.id}`);
+  await expect(rowOfType("TASK_CREATED")).toBeVisible();
+  await expect(rowOfType("TASK_DELETED")).toHaveCount(0);
+  await expect(rowOfType("ROLE_CREATED")).toHaveCount(0);
 
   await page.goto("/app/system-log?type=MANUFACTURER_CREATED");
   await expect(

@@ -3382,6 +3382,14 @@ export const AuditEventDefinitions: {
       `Deleted ${data.authorizationCodeCount} expired OAuth authorization code(s), ${data.refreshTokenCount} expired OAuth refresh token(s), ${data.grantCount} OAuth grant(s) without a token and ${data.clientMetadataCount} expired OAuth client metadata document(s)`,
   },
 
+  [AuditEventType.OAUTH_RECORDS_PURGED_V2]: {
+    type: AuditEventType.OAUTH_RECORDS_PURGED_V2,
+    app: AppId.AiAgents,
+    data: { recordCount: 0, grantCount: 0 },
+    message: (data) =>
+      `Deleted ${data.recordCount} expired OAuth record(s) and ${data.grantCount} OAuth grant(s) without a token`,
+  },
+
   [AuditEventType.MANUAL_NOTIFICATION_CREATED]: {
     type: AuditEventType.MANUAL_NOTIFICATION_CREATED,
     app: AppId.ManualNotifications,
@@ -3406,6 +3414,21 @@ export const AuditEventDefinitions: {
     },
     message: (data) =>
       `OAuth client ${data.clientName} connected (${data.clientId}, grant ${data.grantId})${data.customName ? ` as ${data.customName}` : ""}${data.disabledToolNames.length > 0 ? ` with ${data.disabledToolNames.length} disabled MCP tool(s)` : ""}`,
+  },
+
+  [AuditEventType.OAUTH_GRANT_CREATED_V3]: {
+    type: AuditEventType.OAUTH_GRANT_CREATED_V3,
+    app: AppId.AiAgents,
+    data: {
+      grantId: "string",
+      clientId: "string",
+      clientName: "string",
+      customName: "string",
+      disabledToolNames: ["string"],
+      disabledToolGroups: ["string"],
+    },
+    message: (data) =>
+      `OAuth client ${data.clientName} connected (${data.clientId}, grant ${data.grantId})${data.customName ? ` as ${data.customName}` : ""}${data.disabledToolNames.length + data.disabledToolGroups.length > 0 ? ` with ${data.disabledToolNames.length} disabled MCP tool(s) and ${data.disabledToolGroups.length} disabled tool group(s)` : ""}`,
   },
 
   [AuditEventType.OAUTH_GRANT_RENAMED]: {
