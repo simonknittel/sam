@@ -32,14 +32,16 @@ HR is each person with these permissions. The settings of the app IAM name the r
 sequenceDiagram
   actor Person as New person
   participant Discord
-  participant Login as Authentication service
   participant SAM
+  participant Login as Authentication service
   actor HR as Human Resources
 
   Person->>Discord: 1. Make an account, confirm the email address
   Person->>Discord: 2. Join the Discord server
-  Person->>Login: 3. Sign in with Discord
-  Login->>Discord: Check the membership and the email address
+  Person->>SAM: 3. Click "Login"
+  SAM->>Login: Forward the browser
+  Login->>Discord: Sign in, check the membership and the email address
+  Login->>Person: Page "Account anlegen", because there is no account yet
   Person->>Login: 4. Accept the privacy policy
   Login->>Person: Email with a link
   Person->>Login: 5. Open the link
