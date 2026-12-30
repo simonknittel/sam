@@ -121,7 +121,9 @@ export interface AuditEventOutput {
   /** Null for an event without a user (for example an automation run) */
   readonly created_by: AuditEventCreatorOutput | null;
   readonly triggered_via_mcp: boolean;
-  /** Null for the app, and for the events from before the login service */
+  /**
+   * Null for the app, and for the events from before the authentication service
+   */
   readonly client: AuditEventClientOutput | null;
   /**
    * The payload as the app stored it. Some rows store it JSON-encoded as a

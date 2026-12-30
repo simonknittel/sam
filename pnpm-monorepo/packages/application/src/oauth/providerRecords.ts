@@ -8,9 +8,9 @@ import { REFRESH_TOKEN_GRACE_TIME_IN_MILLISECONDS } from "./constants.js";
 import { hashOpaqueToken } from "./secrets.js";
 
 /**
- * The storage of the library of the login service (`oidc-provider`). The
- * identifier is a secret for most kinds, thus the table has only its hash. The
- * payload must not contain it.
+ * The storage of the library of the authentication service (`oidc-provider`).
+ * The identifier is a secret for most kinds, thus the table has only its hash.
+ * The payload must not contain it.
  */
 export interface ProviderRecordKey {
   readonly kind: OAuthProviderRecordKind;

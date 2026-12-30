@@ -98,7 +98,7 @@ test("the log renders its events and the filters narrow the table", async ({
   await expect(clientCell("TASK_CREATED", "Laptop (Claude Code)")).toHaveCount(
     1,
   );
-  // From before the login service
+  // From before the authentication service
   await expect(clientCell("TASK_DELETED", "MCP")).toHaveCount(1);
 
   const fromDate = dateParam(new Date(Date.now() - 5 * ONE_DAY_MS));

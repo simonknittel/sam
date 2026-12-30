@@ -13,7 +13,7 @@ RUN PNPM_VERSION="$(node --print "require('./package.json').packageManager.split
   && npm install --global "pnpm@$PNPM_VERSION"
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-# The workspace packages of the login service and their workspace
+# The workspace packages of the authentication service and their workspace
 # dependencies (application uses wiki-editor)
 COPY apps/auth/package.json apps/auth/
 COPY packages/api-contract/package.json packages/api-contract/

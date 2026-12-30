@@ -32,9 +32,10 @@ export const postgresCommand = [
   "timescaledb.telemetry_level=off",
   /**
    * Each worker has 6 connection pools with a maximum of 10 connections: the
-   * app, the API service, the login service, the relay service, the collab
-   * service and the fixtures. With many workers, the default of 100 is not
-   * sufficient: Postgres then refuses connections, and tests fail at random.
+   * app, the API service, the authentication service, the relay service, the
+   * collab service and the fixtures. With many workers, the default of 100 is
+   * not sufficient: Postgres then refuses connections, and tests fail at
+   * random.
    */
   "-c",
   "max_connections=700",
@@ -334,8 +335,8 @@ const createJsonWebKeySetBase64 = (base64EncodedPrivateKeyPem: string) => {
 };
 
 /**
- * Throwaway key of the login service. The tests also sign access tokens with
- * it (see fixtures/oauth.ts).
+ * Throwaway key of the authentication service. The tests also sign access
+ * tokens with it (see fixtures/oauth.ts).
  */
 export const authSigningKey =
   "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZzhSVWJ1VHIwcjRJUmdNSi8KQ3FxRlRYMnJWQW41ZDBXbjBCbkpxTXFnMFZTaFJBTkNBQVNwTlpuekQxZXh5NkdDMWVBM2xmYWVSam4vRGNpVAptRkxyVnVWZjJTZ3hHZXdkWkRLS3FWMTVteVJoaWxmT1lXcmNRNEYvKzFaTDFDMU9uUDYrVm9ocAotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==";

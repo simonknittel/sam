@@ -148,7 +148,7 @@ test("deletes expired codes, expired refresh tokens and grants without a token",
   ]);
 });
 
-test("deletes the expired records of the login service, and keeps a grant with a valid record or with an entry in the system log", async () => {
+test("deletes the expired records of the authentication service, and keeps a grant with a valid record or with an entry in the system log", async () => {
   const createRecord = (grantId: string, idHash: string, expiresAt: Date) =>
     prisma.oAuthProviderRecord.create({
       data: {

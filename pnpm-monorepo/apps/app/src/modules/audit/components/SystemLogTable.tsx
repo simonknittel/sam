@@ -20,7 +20,10 @@ const COLUMNS: TableColumn[] = [
   { key: "message", label: "Message", track: "1fr", minWidth: 226 },
 ];
 
-/** An event from before the login service has no client, only the origin */
+/**
+ * An event from before the authentication service has no client, only the
+ * origin
+ */
 const getClient = ({ client, triggered_via_mcp }: AuditEventOutput) => {
   if (client)
     return getClientLabel({

@@ -115,9 +115,9 @@ const findNameOfNewUser = async (
 };
 
 /**
- * The checks of each login with Discord, in the app and in the login service.
- * The caller has verified the Discord account. After it created the session,
- * it calls `recordDiscordSignIn()`.
+ * The checks of each login with Discord, in the app and in the authentication
+ * service. The caller has verified the Discord account. After it created the
+ * session, it calls `recordDiscordSignIn()`.
  */
 export const signInWithDiscord = (
   context: ApplicationContext,

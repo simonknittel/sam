@@ -81,7 +81,7 @@ const createConsentForm = (
   return form;
 };
 
-/** A browser that follows the redirects inside of the login service */
+/** A browser that follows the redirects inside of the authentication service */
 export class TestBrowser {
   readonly #cookies = new Map<string, string>();
 

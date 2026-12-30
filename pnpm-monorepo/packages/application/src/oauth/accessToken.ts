@@ -123,7 +123,7 @@ const getVerificationKey = async (
  *
  * @throws InvalidTokenError when the token is not valid
  * @throws SigningKeyUnavailableError when the host has no key to verify, or
- * cannot read the key set of the login service
+ * cannot read the key set of the authentication service
  */
 export const verifyAccessToken = async (
   context: VerificationContext,
@@ -150,7 +150,7 @@ export const verifyAccessToken = async (
     // `jose` gives the error of a failed connection unchanged
     if (context.accessTokenVerificationKey)
       throw new SigningKeyUnavailableError(
-        "The key set of the login service cannot be read",
+        "The key set of the authentication service cannot be read",
         { cause: error },
       );
 

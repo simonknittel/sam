@@ -18,7 +18,7 @@ The architecture and the systems of SAM. For the guides for the work on the repo
 ## Features
 
 - [Game MFD](./game-mfd.md): the dashboards with the live data of the game and the actions.
-- [Login service](./login-service.md): the OAuth server for the AI agents and the desktop companion: the clients, the resources, the tokens and the kill switches.
+- [Authentication service](./authentication-service.md): the OAuth server for the AI agents and the desktop companion: the clients, the resources, the tokens and the kill switches.
 - [MCP Server](./mcp-server.md): the connection of a client, the skills and the files for AI agents.
 - [Notifications and reminders](./notifications.md): the definitions, the recipients and the delivery.
 - [Remote Control Program](./remote-control-program/README.md): the connection between the game client and SAM, with the runtimes, the relay, the access layers and the consumers.

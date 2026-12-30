@@ -33,7 +33,9 @@ const saveRefreshToken = (identifier: string, second: number) =>
     expiresAt: new Date(TEST_NOW.getTime() + 60 * 60 * 1000),
   });
 
-/** The client refreshes, and the login service makes the replacement */
+/**
+ * The client refreshes, and the authentication service makes the replacement
+ */
 const refresh = async (from: string, to: string, second: number) => {
   const isAccepted = await consumeProviderRecord(
     atSecond(second),

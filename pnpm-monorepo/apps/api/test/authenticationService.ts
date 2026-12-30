@@ -15,8 +15,11 @@ interface TokenOptions {
   readonly issuedAt?: Date;
 }
 
-/** The consent and the token endpoint of the login service, with its own key */
-export const createLoginService = async () => {
+/**
+ * The consent and the token endpoint of the authentication service, with its
+ * own key
+ */
+export const createAuthenticationService = async () => {
   const signingKey = await createTestSigningKey();
   const publicKey = createPublicKey(signingKey.privateKey);
   const accessTokenVerificationKey: ApplicationContext["accessTokenVerificationKey"] =

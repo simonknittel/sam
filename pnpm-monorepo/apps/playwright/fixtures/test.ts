@@ -227,10 +227,10 @@ interface HostContainerOptions {
 }
 
 /**
- * The app, the API service and the login service run from their production
- * images, like on the server: with a read-only file system. The host network
- * gives the browser and the containers the same addresses of the stack. The
- * stop sends SIGTERM to the server through `docker run`.
+ * The app, the API service and the authentication service run from their
+ * production images, like on the server: with a read-only file system. The host
+ * network gives the browser and the containers the same addresses of the stack.
+ * The stop sends SIGTERM to the server through `docker run`.
  */
 const startHostContainer = ({
   name,

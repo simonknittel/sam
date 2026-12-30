@@ -8,7 +8,7 @@ import { startTelemetry } from "@sam-monorepo/infrastructure/service";
 import { parseAuthEnvironment } from "./env.js";
 
 const log = createJsonLogger();
-const host: HostProcess = { name: "login service", log };
+const host: HostProcess = { name: "authentication service", log };
 
 exitOnUnhandledErrors(host);
 const environment = readEnvironmentOrExit(host, parseAuthEnvironment);

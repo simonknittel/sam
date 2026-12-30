@@ -151,7 +151,7 @@ The [README of the browser runtime](../../../pnpm-monorepo/apps/app/src/modules/
 - A separate Rust program in a separate repository (decisions 2 and 32). It connects directly to SAM, thus it works without an open tab.
 - Its local access layer protects also against a compromised SAM deployment. For this reason, SAM cannot deliver a changed program (decision 57), and the shared definitions are compiled into the program.
 - This protection covers only the switch of the gRPC connector, the rules of the log file connector and the switch of the actions. It does not cover the content of the states (decision 48) and the names of the game actions (decision 71): while the switch of the actions is on, a compromised SAM deployment can request each game action.
-- It signs in with OAuth 2.1 as a native client of SAM (decision 35, see [Login service](../login-service.md)). Only one copy of the program runs for each folder of settings: two copies would use the same refresh token, and its reuse revokes the OAuth grant.
+- It signs in with OAuth 2.1 as a native client of SAM (decision 35, see [Authentication service](../authentication-service.md)). Only one copy of the program runs for each folder of settings: two copies would use the same refresh token, and its reuse revokes the OAuth grant.
 - The owner turns on Game Telemetry in the settings of the game and gives the passphrase to the program (decision 60).
 - Its UI controls the local access layer. It shows no data of the game: the control UIs in SAM show the data (decision 6).
 
@@ -323,7 +323,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
   | `400` | The body or the `Authorization` header is not valid. |
   | `401` | No session, or the access token is not valid, its grant is revoked or its user is banned. |
   | `403` | No clearance of the app, no citizen or no `remoteControlProgram;use`, or a banned user of a session. |
-  | `409` (session), `503` (access token) | The service has no signing key. For an access token, also while the Remote Control Program is turned off or the keys of the login service cannot be read. |
+  | `409` (session), `503` (access token) | The service has no signing key. For an access token, also while the Remote Control Program is turned off or the keys of the authentication service cannot be read. |
 
 - Each kind of runtime needs its kind of token: the desktop companion a token from an OAuth grant, and the browser runtime a token from a session.
 - The relay service checks the OAuth grant and the ban of the user at the connection and at each renewal. Thus a revocation stops a connection at the latest when its token expires. A ban also closes the open connections.
@@ -561,7 +561,7 @@ The decisions and their reasons. The code and the desktop companion refer to the
 - **32. A separate repository for the desktop companion.** Rust has its own tools and releases. SAM is the source of the shared definitions and of the shared test data. The repository of the desktop companion copies them from the latest release tag of SAM, because production runs these definitions. Thus a change on both sides goes into SAM first, and into the desktop companion after the release of SAM.
 - **33. GPUI for the UI of the desktop companion.** The repository contains only Rust, and the program uses little memory next to the game. The API of GPUI changes often, thus the project pins exact versions. A Windows build needs Windows.
 - **34. The own entry keys through the protocol.** A runtime needs the keys of the own feed entries to count the older entries. The desktop companion has no session of the app, thus the protocol gives them.
-- **35. Only the desktop companion gets the resource of the Remote Control Program.** Thus a different OAuth client cannot act as a runtime. The login service knows the desktop companion as a fixed client. The program gets the addresses of the login service and of the API service from the SAM address. Admin mode is always off for the desktop companion.
+- **35. Only the desktop companion gets the resource of the Remote Control Program.** Thus a different OAuth client cannot act as a runtime. The authentication service knows the desktop companion as a fixed client. The program gets the addresses of the authentication service and of the API service from the SAM address. Admin mode is always off for the desktop companion.
 - **36. The refresh token of the desktop companion is in the credential store of the operating system.** Without a credential store, the program keeps the token only in memory.
 - **37. A URL scheme opens the desktop companion.** Each website can open such a link, thus it only shows the window, and never carries data or a command (decision 23).
 - **38. Reproducible builds of the desktop companion.** Each person can build a byte-for-byte identical program from the code. Without a code signing certificate (decision 25), this is the only way to trust the published program.

@@ -120,7 +120,7 @@ enum OAuthProviderRecordKind {
   Session
 }
 
-/// The short-lived records of the library of the login service
+/// The short-lived records of the library of the authentication service
 /// (`oidc-provider`). The library knows a record by an identifier, which is
 /// also the secret of a code, of a refresh token and of the session cookie.
 /// Thus the table keeps only a hash of it.

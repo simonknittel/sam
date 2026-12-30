@@ -48,9 +48,9 @@ pnpm run dev:api
 
 The service starts again after a change of its source and after a build of a workspace package. The `up.sh` script of the [run-app skill](../../.agents/skills/run-app/SKILL.md) also starts it.
 
-### Login service
+### Authentication service
 
-The AI agents and the desktop companion sign in through the [login service](../architecture/login-service.md). You need it only to work on them. Copy `pnpm-monorepo/apps/auth/.env.example` to `.env` in the same directory, set `AUTH_SIGNING_KEYS`, and start the service and its fake Discord:
+The AI agents and the desktop companion sign in through the [authentication service](../architecture/authentication-service.md). You need it only to work on them. Copy `pnpm-monorepo/apps/auth/.env.example` to `.env` in the same directory, set `AUTH_SIGNING_KEYS`, and start the service and its fake Discord:
 
 ```sh
 cd pnpm-monorepo

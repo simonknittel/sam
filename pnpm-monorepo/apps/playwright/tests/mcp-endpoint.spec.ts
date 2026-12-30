@@ -31,10 +31,10 @@ interface JsonRpcErrorResponse {
 }
 
 /**
- * The MCP server of the API service with the real login service next to it. The
- * integration tests of `apps/auth` and `apps/api` have the refusals.
+ * The MCP server of the API service with the real authentication service next
+ * to it. The integration tests of `apps/auth` and `apps/api` have the refusals.
  */
-test("a client without a token finds the login service", async ({
+test("a client without a token finds the authentication service", async ({
   request,
   stack,
 }) => {

@@ -22,14 +22,14 @@ The backend service of SAM. It runs the use cases of `@sam-monorepo/application`
 
 Each route belongs to one zone. The service does not start with a route outside of the zones.
 
-| Zone        | Paths                                                          | Authentication                                                  | Errors                     |
-| ----------- | -------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------- |
-| First party | `/v1`, `/internal`                                             | The service credential of the host and the session of the user  | Problem details            |
-| Public      | The paths in `src/public/`, `/health` and the OpenAPI document | None, or the access token of the login service for the resource | The errors of OAuth or MCP |
+| Zone        | Paths                                                          | Authentication                                                           | Errors                     |
+| ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------- |
+| First party | `/v1`, `/internal`                                             | The service credential of the host and the session of the user           | Problem details            |
+| Public      | The paths in `src/public/`, `/health` and the OpenAPI document | None, or the access token of the authentication service for the resource | The errors of OAuth or MCP |
 
 - An access token gives no access to the first-party zone, and the service credential gives no access to the MCP server.
 - A new public path must also go into the list of the proxy (see [Set up the API service](../../../docs/development/setup-test-and-production.md#12-set-up-the-api-service)).
-- The service verifies the access tokens with the key set of the login service. While it cannot read the key set, it answers 503.
+- The service verifies the access tokens with the key set of the authentication service. While it cannot read the key set, it answers 503.
 
 ## Add a route
 

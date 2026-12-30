@@ -90,7 +90,7 @@ describe("access tokens", () => {
     ).rejects.toThrow(InvalidTokenError);
   });
 
-  test("a host without the private key verifies with the key set of the login service", async () => {
+  test("a host without the private key verifies with the key set of the authentication service", async () => {
     const signingKey = await createSigningKey();
     const services = {
       apiBaseUrl: "https://api.example.com",

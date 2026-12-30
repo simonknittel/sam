@@ -168,8 +168,8 @@ if [ -f "$APP_ENV" ] && ! grep -q '^API_URL=' "$APP_ENV"; then
   printf '\nAPI_URL="http://localhost:%s"\nAPI_SERVICE_CREDENTIAL="insecure-dev-api-service-credential"\n' "$API_PORT" >> "$APP_ENV"
 fi
 
-# The public addresses of the API service and of the login service. The same
-# append as above.
+# The public addresses of the API service and of the authentication service. The
+# same append as above.
 if [ -f "$APP_ENV" ] && ! grep -q '^AUTH_PUBLIC_URL=' "$APP_ENV"; then
   printf '\nAPI_PUBLIC_URL="http://localhost:%s"\nAUTH_PUBLIC_URL="http://localhost:%s"\n' "$API_PORT" "$AUTH_PORT" >> "$APP_ENV"
 fi
@@ -363,7 +363,7 @@ runs_from_checkout() {
   esac
 }
 
-# ---------------------------------------------- API service, login service
+# ------------------------------------- API service, authentication service
 
 # Starts a script of a host from the source with a restart on each change, not
 # from its image. The host loads the build of the workspace packages, like the
@@ -399,7 +399,7 @@ fi
 
 AUTH_ENV="$CHECKOUT/pnpm-monorepo/apps/auth/.env"
 if runs_from_checkout "$AUTH_PORT"; then
-  echo "==> login service already running"
+  echo "==> authentication service already running"
 else
   # The key stays the same, thus the connected clients keep their access
   AUTH_SIGNING_KEYS="$(sed -n 's/^AUTH_SIGNING_KEYS="\(.*\)"$/\1/p' "$AUTH_ENV" 2>/dev/null || true)"
@@ -421,7 +421,7 @@ DISCORD_GUILD_ID="fake"
 UNLEASH_SERVER_API_URL="http://localhost:$UNLEASH_PORT/api"
 UNLEASH_SERVER_API_TOKEN="default:development.sam-insecure-api-token"
 EOF
-  start_host "login service" auth dev "http://localhost:$AUTH_PORT/health"
+  start_host "authentication service" auth dev "http://localhost:$AUTH_PORT/health"
 fi
 
 if runs_from_checkout "$FAKE_DISCORD_PORT"; then

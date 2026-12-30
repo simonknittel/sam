@@ -17,7 +17,10 @@ import {
   truncateAllTables,
   type TestApi,
 } from "../../test/apiHarness.js";
-import { createLoginService, MCP_CLIENT_ID } from "../../test/loginService.js";
+import {
+  createAuthenticationService,
+  MCP_CLIENT_ID,
+} from "../../test/authenticationService.js";
 
 let api: TestApi;
 
@@ -38,8 +41,8 @@ test("shows, changes and disconnects an own connected client", async () => {
     permissionStrings: ["mcp;use"],
     user: { role: UserRole.ADMIN, discordTwoFactorEnabled: true },
   });
-  const loginService = await createLoginService();
-  const { grantId } = await loginService.connect(admin.userId);
+  const authenticationService = await createAuthenticationService();
+  const { grantId } = await authenticationService.connect(admin.userId);
   const params = { grant_id: grantId };
   const client = api.createClient({
     sessionToken: admin.sessionToken,

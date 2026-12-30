@@ -16,7 +16,10 @@ import { readSigningKeys } from "./signingKeys.js";
 /** Without an answer in this time, the kill switches are off until the first answer */
 const UNLEASH_READY_TIMEOUT_MILLISECONDS = 10_000;
 
-/** The kill switch of each resource (see docs/architecture/login-service.md) */
+/**
+ * The kill switch of each resource (see
+ * docs/architecture/authentication-service.md)
+ */
 const RESOURCE_KILL_SWITCHES: Readonly<
   Record<OAuthResource, KillSwitchUnleashFlag>
 > = {
@@ -74,7 +77,7 @@ export const runAuthService = async ({
   });
 
   await server.listen({ port: environment.PORT, host: "0.0.0.0" });
-  log.info("The login service listens", { port: environment.PORT });
+  log.info("The authentication service listens", { port: environment.PORT });
 
   stopOnSignal(host, async () => {
     await server.close();

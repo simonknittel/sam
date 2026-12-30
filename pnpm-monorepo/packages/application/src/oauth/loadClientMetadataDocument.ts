@@ -4,7 +4,10 @@ import { createClientMetadataDocumentSchema } from "./clientMetadataDocument.js"
 import { isPermittedRedirectUri } from "./matchRedirectUri.js";
 
 export interface LoadedClientMetadataDocument {
-  /** The members that the login service uses, with its own values for the rest */
+  /**
+   * The members that the authentication service uses, with its own values for
+   * the rest
+   */
   readonly document: Readonly<Record<string, string | string[]>>;
   readonly cacheControl: string | undefined;
 }

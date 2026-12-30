@@ -56,8 +56,8 @@ export { revokeGrant } from "./revokeGrant.js";
 /**
  * Only the OAuth login of the app (`modules/oauth`) uses the exports below. It
  * is for the installed versions of the desktop companion that do not know the
- * login service. The next release deletes the exports with their files. Only
- * `desktopCompanionClient.ts`, `errors.ts` and `metadata.ts` stay.
+ * authentication service. The next release deletes the exports with their
+ * files. Only `desktopCompanionClient.ts`, `errors.ts` and `metadata.ts` stay.
  */
 export { createAppLoginContext, toDesktopCompanionActor } from "./appLogin.js";
 export {

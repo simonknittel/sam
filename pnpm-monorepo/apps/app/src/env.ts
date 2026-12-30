@@ -204,7 +204,9 @@ export const env = createEnv({
       process.env.NODE_ENV === "production"
         ? internalUrlSchema
         : z._default(internalUrlSchema, "http://localhost:5230"),
-    /** The public addresses of the API service and of the login service */
+    /**
+     * The public addresses of the API service and of the authentication service
+     */
     API_PUBLIC_URL:
       process.env.NODE_ENV === "production"
         ? originUrlSchema

@@ -208,9 +208,9 @@ export const startRelay = async ({
     ).token;
 
   /**
-   * The login of a desktop companion without the login service: an OAuth
-   * grant and an access token. It gives the connection tokens of the grant,
-   * like the route of the API service.
+   * The login of a desktop companion without the authentication service: an
+   * OAuth grant and an access token. It gives the connection tokens of the
+   * grant, like the route of the API service.
    */
   const signInDesktopCompanion = async (owner: Owner) => {
     const appContext = createAppContext();

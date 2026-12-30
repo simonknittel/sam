@@ -167,7 +167,7 @@ jobs:
         run: pnpm --filter @sam-monorepo/api run test
         working-directory: pnpm-monorepo
 
-      - name: Test login service
+      - name: Test authentication service
         run: pnpm --filter @sam-monorepo/auth run test
         working-directory: pnpm-monorepo
 
@@ -231,6 +231,6 @@ jobs:
         run: pnpm --filter @sam-monorepo/api run typecheck
         working-directory: pnpm-monorepo
 
-      - name: Typecheck login service
+      - name: Typecheck authentication service
         run: pnpm --filter @sam-monorepo/auth run typecheck
         working-directory: pnpm-monorepo

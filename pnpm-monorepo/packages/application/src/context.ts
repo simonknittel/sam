@@ -357,7 +357,7 @@ export interface ApplicationContext {
    * tokens.
    */
   readonly signingKey: () => Promise<SigningKey | null>;
-  /** Null for each host except the login service */
+  /** Null for each host except the authentication service */
   readonly clientMetadata: ClientMetadataFetcher | null;
   /**
    * The Unleash flag `DisableRemoteControlProgram` of the organization. A
@@ -378,9 +378,9 @@ export interface ApplicationContext {
    */
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
   /**
-   * The keys that verify the access tokens of the login service. Null in a
-   * host that signs its access tokens itself: the use cases verify with the
-   * public key of `signingKey`.
+   * The keys that verify the access tokens of the authentication service. Null
+   * in a host that signs its access tokens itself: the use cases verify with
+   * the public key of `signingKey`.
    */
   readonly accessTokenVerificationKey: JWTVerifyGetKey | null;
 }

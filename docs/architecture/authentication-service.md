@@ -1,13 +1,13 @@
-# Login service
+# Authentication service
 
-The login service (`apps/auth`) is the OAuth 2.1 authorization server of SAM.
-The MCP clients (for example Claude Code and ChatGPT) and the desktop companion
-sign in through it. The web app has its own login (`next-auth`). Both logins use
-the same rules for Discord (`signInWithDiscord()`).
+The authentication service (`apps/auth`) is the OAuth 2.1 authorization server
+of SAM. The MCP clients (for example Claude Code and ChatGPT) and the desktop
+companion sign in through it. The web app has its own login (`next-auth`). Both
+logins use the same rules for Discord (`signInWithDiscord()`).
 
-Only the login service has the private signing key of the access tokens. The
-[API service](./code-structure.md#inside-the-api-service) verifies the tokens
-with the public key set. For the code, see the
+Only the authentication service has the private signing key of the access
+tokens. The [API service](./code-structure.md#inside-the-api-service) verifies
+the tokens with the public key set. For the code, see the
 [README](../../pnpm-monorepo/apps/auth/README.md) of the host.
 
 ## A connection
@@ -16,24 +16,24 @@ with the public key set. For the code, see the
 sequenceDiagram
   participant Client
   participant Browser
-  participant Login as Login service
+  participant Authentication as Authentication service
   participant Discord
   participant API as API service
 
   Client->>Browser: opens /authorize
-  Browser->>Login: authorization request with PKCE
-  Login->>Discord: login
-  Discord->>Login: Discord account
-  Login->>Browser: consent
-  Browser->>Login: Allow
-  Login->>Client: code, through the redirect URI
-  Client->>Login: code, then a refresh token each hour
-  Login->>Client: access token and refresh token
+  Browser->>Authentication: authorization request with PKCE
+  Authentication->>Discord: login
+  Discord->>Authentication: Discord account
+  Authentication->>Browser: consent
+  Browser->>Authentication: Allow
+  Authentication->>Client: code, through the redirect URI
+  Client->>Authentication: code, then a refresh token each hour
+  Authentication->>Client: access token and refresh token
   Client->>API: request with the access token
 ```
 
-- **The login service remembers nobody.** Each connection of a client goes
-  through Discord, thus a logout in SAM leaves no login here.
+- **The authentication service remembers nobody.** Each connection of a client
+  goes through Discord, thus a logout in SAM leaves no login here.
 - **No new users.** A person without a SAM account must sign in to SAM first. The
   page also tells the reason when the confirmed email address, the clearance,
   the two-factor authentication or the permission is missing.
@@ -54,8 +54,8 @@ sequenceDiagram
   There is no Dynamic Client Registration.
 - **The desktop companion** is a fixed client: `sam-desktop-companion`, with the
   redirect URI `http://127.0.0.1/callback` and the random port of the program
-  (RFC 8252 section 7.3). It gets the addresses of the login service and of the
-  API service from SAM
+  (RFC 8252 section 7.3). It gets the addresses of the authentication service
+  and of the API service from SAM
   (`<SAM address>/api/remote-control-program/desktop-companion/configuration`),
   and trusts only the hosts in this document. The installed versions that do not
   read it sign in through the app, which has an OAuth login only for them

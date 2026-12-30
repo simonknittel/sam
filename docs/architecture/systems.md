@@ -20,7 +20,7 @@ flowchart LR
     lambda["<b>Lambda functions</b> (AWS)<br/>scheduled jobs,<br/>notifications, emails"]
     app["<b>Next.js app</b><br/>pages, login"]
     api["<b>API service</b><br/>use cases of some<br/>modules, MCP server"]
-    auth["<b>Login service</b><br/>login of the clients"]
+    auth["<b>Authentication service</b><br/>login of the clients"]
   end
 
   subgraph infrastructure [Infrastructure services]
@@ -79,7 +79,7 @@ Mermaid selects the positions from the sequence of the lines. After a change, ma
 | - | - | - |
 | Next.js app | The web app with its login. It gives the signed tokens with which the collab server, the relay service and Grafana identify a user of the app. It also calls the collab server and the relay service, for example to disconnect a banned user. | [Inside the Next.js app](./code-structure.md#inside-the-nextjs-app) |
 | API service | Runs the use cases of the modules that moved out of the Next.js app, and the MCP server. It also gives the desktop companion its tokens for the relay service. | [Inside the API service](./code-structure.md#inside-the-api-service), [MCP Server](./mcp-server.md) |
-| Login service | The OAuth authorization server for the AI agents and the desktop companion. | [Login service](./login-service.md) |
+| Authentication service | The OAuth authorization server for the AI agents and the desktop companion. | [Authentication service](./authentication-service.md) |
 | Lambda functions | All work that no user waits for: the scheduled jobs, and the delivery of notifications and emails. | [Lambda functions](#lambda-functions) |
 | Collab server | Synchronizes a wiki page between all users who have it open, and saves its content. | [Collab server](../development/releasing.md#collab-server) |
 | Relay service | Receives the data of the game clients, stores it and gives it to the viewers. Sends the actions to the game clients. | [Remote Control Program](./remote-control-program/README.md) |
@@ -92,8 +92,8 @@ Mermaid selects the positions from the sequence of the lines. After a change, ma
 | PostgreSQL | The one source of all data, without the content of the uploaded files. The extension TimescaleDB stores the time series. | [Set up a PostgreSQL database](../development/setup-test-and-production.md#1-set-up-a-postgresql-database) |
 | Meilisearch | The index of the search: a copy of the content of the database, which a Lambda function updates. It does not know the permissions. | [Search](./search.md) |
 | Soketi | Sends realtime messages to the open browsers: new notifications, the live data of the Remote Control Program, and the notice about a new release. Each browser keeps a connection to it. | [Release workflow](../development/releasing.md#release-workflow) |
-| Alloy | Receives the telemetry and passes it on to the monitoring: the traces of the app, of the API service and of the login service, and the metrics and the traces of the relay service. These systems write their logs to the output of the container. The Lambda functions do not use Alloy: their logs and traces are in CloudWatch and X-Ray of AWS. | [Tracing and logs](../development/setup-local-machine.md#tracing-and-logs-opentelemetry) |
-| Unleash | The feature flags, also the switches that turn off a feature in an emergency. The app, the API service, the login service and the relay service read them. | |
+| Alloy | Receives the telemetry and passes it on to the monitoring: the traces of the app, of the API service and of the authentication service, and the metrics and the traces of the relay service. These systems write their logs to the output of the container. The Lambda functions do not use Alloy: their logs and traces are in CloudWatch and X-Ray of AWS. | [Tracing and logs](../development/setup-local-machine.md#tracing-and-logs-opentelemetry) |
+| Unleash | The feature flags, also the switches that turn off a feature in an emergency. The app, the API service, the authentication service and the relay service read them. | |
 
 ## Lambda functions
 
@@ -140,7 +140,7 @@ flowchart LR
 | Service | Use |
 | - | - |
 | Object storage | Holds the uploaded files. The browser uploads and downloads them directly, with a signed URL of the app for the upload. At the moment, this is Cloudflare R2. The app also supports each other storage that is compatible with S3, but the clean-up in `midnight-automations` supports only R2. |
-| Discord | The login of the users, in the app and in the login service. The app and the API service publish events of SAM to Discord, and a Lambda function imports the events of Discord. |
+| Discord | The login of the users, in the app and in the authentication service. The app and the API service publish events of SAM to Discord, and a Lambda function imports the events of Discord. |
 | Mailgun | Sends the emails. |
 | Web push services | The services of the browser vendors. They deliver a notification also when SAM is not open. |
 | OpenAI-compatible API | Suggests names for new roles. |

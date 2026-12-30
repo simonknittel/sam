@@ -67,13 +67,13 @@ const schema = z.object({
    */
   API_PUBLIC_URL: publicUrlSchema,
   /**
-   * The public address of the login service, without a path: the issuer of the
-   * access tokens
+   * The public address of the authentication service, without a path: the
+   * issuer of the access tokens
    */
   AUTH_PUBLIC_URL: publicUrlSchema,
   /**
-   * The JSON Web Key Set of the login service, for example on a private
-   * network. The default is `<AUTH_PUBLIC_URL>/.well-known/jwks.json`.
+   * The JSON Web Key Set of the authentication service, for example on a
+   * private network. The default is `<AUTH_PUBLIC_URL>/.well-known/jwks.json`.
    */
   AUTH_JWKS_URL: z.optional(internalUrlSchema),
   /**

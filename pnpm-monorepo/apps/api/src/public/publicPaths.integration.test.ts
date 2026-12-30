@@ -20,7 +20,7 @@ import {
   truncateAllTables,
   type TestApi,
 } from "../../test/apiHarness.js";
-import { createLoginService } from "../../test/loginService.js";
+import { createAuthenticationService } from "../../test/authenticationService.js";
 
 const PROTOCOL_VERSION = "2026-07-28";
 
@@ -37,16 +37,19 @@ const TWO_HOURS_IN_MILLISECONDS = 2 * 60 * 60 * 1000;
 /** The MCP SDK compares the expiry of a token with the real time */
 const now = new Date();
 
-let loginService: Awaited<ReturnType<typeof createLoginService>>;
+let authenticationService: Awaited<
+  ReturnType<typeof createAuthenticationService>
+>;
 let api: TestApi;
 let turnedOff = { mcpServer: false, remoteControlProgram: false };
 
 beforeAll(async () => {
-  loginService = await createLoginService();
+  authenticationService = await createAuthenticationService();
   const signingKey = await createTestSigningKey();
   api = await startApi({
     now,
-    accessTokenVerificationKey: loginService.accessTokenVerificationKey,
+    accessTokenVerificationKey:
+      authenticationService.accessTokenVerificationKey,
     signingKey: async () => signingKey,
     relay: createTestRelayService().relay,
     isMcpServerTurnedOff: () => turnedOff.mcpServer,
@@ -122,7 +125,10 @@ const connectMember = async (
   permissionStrings = ["mcp;use", "remoteControlProgram;use"],
 ) => {
   const member = await createSession("member", { permissionStrings });
-  const connection = await loginService.connect(member.userId, clientId);
+  const connection = await authenticationService.connect(
+    member.userId,
+    clientId,
+  );
 
   return { ...member, ...connection };
 };
@@ -159,7 +165,7 @@ test("a tool call stores the connection in its audit event", async () => {
 
 test("the MCP server refuses each token that is not valid for it", async () => {
   const { userId, grantId, issueAccessToken } = await connectMember();
-  const companion = await loginService.connect(
+  const companion = await authenticationService.connect(
     userId,
     DESKTOP_COMPANION_CLIENT_ID,
   );
@@ -204,9 +210,9 @@ test("the MCP server refuses each token that is not valid for it", async () => {
   await expectStatus(accessToken, 401);
 });
 
-test("an unavailable key set of the login service is no error of the token", async () => {
+test("an unavailable key set of the authentication service is no error of the token", async () => {
   const { userId, issueAccessToken } = await connectMember();
-  const companion = await loginService.connect(
+  const companion = await authenticationService.connect(
     userId,
     DESKTOP_COMPANION_CLIENT_ID,
   );
@@ -237,7 +243,7 @@ test("the desktop companion gets a connection token for its access token", async
     DESKTOP_COMPANION_CLIENT_ID,
   );
   const accessToken = await issueAccessToken();
-  const mcpClient = await loginService.connect(userId);
+  const mcpClient = await authenticationService.connect(userId);
 
   const response = await requestConnectionToken(accessToken);
   expect(response.status).toBe(200);
@@ -265,7 +271,7 @@ test("the desktop companion gets a connection token for its access token", async
 
 test("the kill switch of a resource stops only its paths", async () => {
   const { userId, issueAccessToken } = await connectMember();
-  const companion = await loginService.connect(
+  const companion = await authenticationService.connect(
     userId,
     DESKTOP_COMPANION_CLIENT_ID,
   );

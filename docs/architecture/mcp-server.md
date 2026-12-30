@@ -4,8 +4,8 @@ SAM has a remote [Model Context Protocol](https://modelcontextprotocol.io)
 (MCP) server at `<API address>/mcp`. The
 [API service](./code-structure.md#inside-the-api-service) serves it. MCP clients
 such as Claude.ai, Claude Desktop, Claude Code, ChatGPT and Codex connect with
-OAuth 2.1 through the [login service](./login-service.md). The tools use the
-permissions of the user who connects the client.
+OAuth 2.1 through the [authentication service](./authentication-service.md). The
+tools use the permissions of the user who connects the client.
 
 The server supports only the protocol revision 2026-07-28. It is stateless:
 it has no sessions, no subscriptions and no prompts. Its only resources are
@@ -29,20 +29,22 @@ disconnects the clients. It shows only the clients of the MCP server, not the
 desktop companion.
 
 For the clients, the tokens and the endpoints of the login, see
-[Login service](./login-service.md). A client finds the login service with the
-protected resource metadata (RFC 9728) at
+[Authentication service](./authentication-service.md). A client finds the
+authentication service with the protected resource metadata (RFC 9728) at
 `<API address>/.well-known/oauth-protected-resource/mcp`.
 
 ## Kill switch
 
 The Unleash flag `DisableMcpServer` stops the MCP server. While it is on, the MCP
-endpoint and its metadata answer `503`, and the login service gives no tokens to
-the MCP clients (see [Resources](./login-service.md#resources)). The app
-KI-Agenten shows a notice. The app and the files for AI agents stay available.
+endpoint and its metadata answer `503`, and the authentication service gives no
+tokens to the MCP clients (see
+[Resources](./authentication-service.md#resources)). The app KI-Agenten shows a
+notice. The app and the files for AI agents stay available.
 
 Use the standard strategy for all users on this flag. The API service and the
-login service read it without a user, thus a strategy for some users does not
-apply to them. After a start without an answer of Unleash, the flag is off.
+authentication service read it without a user, thus a strategy for some users
+does not apply to them. After a start without an answer of Unleash, the flag is
+off.
 
 ## Skills
 

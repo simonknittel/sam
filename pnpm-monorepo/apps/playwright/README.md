@@ -17,7 +17,7 @@ database for each test case.
   database from the template. It also starts its own collab container, its own
   relay container (the relay service of the Remote Control Program), its own
   two Discord mocks (the bot and the login), and its own containers of the
-  app, the API service and the login service. These three
+  app, the API service and the authentication service. These three
   containers run like on the server: with a read-only file system, and with
   the internal addresses of the services (see `InternalHost` in
   `setup/stack.ts`). It gets only the settings of `setup/stack.ts`, not the
@@ -44,7 +44,7 @@ database for each test case.
   `createCitizen()`, which creates the User, the Discord account, the
   Citizen, the role and the permissions in the form that the session
   callback expects. The MCP tests connect a client without the pages of the
-  login service (`authorizeMcpClient()` and `connectMcpClient()`, see
+  authentication service (`authorizeMcpClient()` and `connectMcpClient()`, see
   `fixtures/oauth.ts` and `fixtures/mcp-client.ts`): they make the grant and
   sign the access token themselves. The real login has its own tests in
   `apps/auth`, and one test of the desktop companion goes through its pages.

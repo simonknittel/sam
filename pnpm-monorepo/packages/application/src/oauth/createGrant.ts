@@ -14,7 +14,7 @@ import {
   requireOAuthResourceUse,
 } from "./resources.js";
 
-/** The login service verified the client and the redirect URI */
+/** The authentication service verified the client and the redirect URI */
 export interface CreateGrantInput {
   /** Selects the resource and the scope of the grant */
   readonly clientId: string;

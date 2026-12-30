@@ -4,7 +4,7 @@ import { startFakeDiscord } from "../test/fakeDiscord.js";
 
 /**
  * The Discord of the local stack. Its page lists the admins of the local
- * database, thus the login service needs no login without Discord.
+ * database, thus the authentication service needs no login without Discord.
  */
 const listChoices = async () => {
   const users = await prisma.user.findMany({

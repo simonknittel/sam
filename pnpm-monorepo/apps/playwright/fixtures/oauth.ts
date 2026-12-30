@@ -16,9 +16,10 @@ import { authSigningKey, type ServiceUrls } from "../setup/stack";
 /**
  * The connections of the OAuth clients. The login itself has its own tests with
  * real requests (apps/auth), and one test here goes through the pages of the
- * login service (tests/remote-control-program-desktop-companion.spec.ts). The
- * other tests need only a connected client, thus these helpers make the grant
- * and the access token as the login service does.
+ * authentication service
+ * (tests/remote-control-program-desktop-companion.spec.ts). The other tests
+ * need only a connected client, thus these helpers make the grant and the
+ * access token as the authentication service does.
  */
 
 export const MCP_CLIENT_HOST = "client.example.com";

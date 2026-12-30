@@ -1,6 +1,7 @@
--- The records of the login service, the client of an audit event, and the end
--- of the stored Discord tokens. The migration only adds and empties: the
--- previous release does not read the new objects, and reads no Discord token.
+-- The records of the authentication service, the client of an audit event, and
+-- the end of the stored Discord tokens. The migration only adds and empties:
+-- the previous release does not read the new objects, and reads no Discord
+-- token.
 --
 -- Each statement can run again after a failure
 -- (see docs/development/changing-database-schema.md).

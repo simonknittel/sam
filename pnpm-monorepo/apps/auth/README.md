@@ -1,6 +1,6 @@
-# Login service
+# Authentication service
 
-The OAuth authorization server of SAM for the MCP clients and the desktop companion. For its clients, tokens and endpoints, see [Login service](../../../docs/architecture/login-service.md).
+The OAuth authorization server of SAM for the MCP clients and the desktop companion. For its clients, tokens and endpoints, see [Authentication service](../../../docs/architecture/authentication-service.md).
 
 The library `oidc-provider` implements the protocol. This host connects it to the rules in `packages/application/src/oauth` and adds the login with Discord and the pages.
 

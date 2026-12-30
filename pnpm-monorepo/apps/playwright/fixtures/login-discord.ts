@@ -2,8 +2,9 @@ import type { PrismaClient } from "@sam-monorepo/database/client";
 import { startFakeDiscord } from "../../auth/test/fakeDiscord";
 
 /**
- * The Discord of the login service, one per worker: its page lists all users of
- * the database. The bot of the guild has its own mock (`discord-mock.ts`).
+ * The Discord of the authentication service, one per worker: its page lists all
+ * users of the database. The bot of the guild has its own mock
+ * (`discord-mock.ts`).
  */
 export const startLoginDiscord = (prisma: PrismaClient) =>
   startFakeDiscord({

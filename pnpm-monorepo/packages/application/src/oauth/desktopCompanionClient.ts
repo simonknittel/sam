@@ -17,7 +17,7 @@ export const DESKTOP_COMPANION_CLIENT_NAME = "SAM Desktop Companion";
 export const getDesktopCompanionClientId = ({ urls }: ClientContext) =>
   new URL(DESKTOP_COMPANION_CLIENT_ID_PATH, urls.baseUrl).href;
 
-/** At the login service and at the OAuth login of the app */
+/** At the authentication service and at the OAuth login of the app */
 export const getDesktopCompanionClientIds = (context: ClientContext) => [
   DESKTOP_COMPANION_CLIENT_ID,
   getDesktopCompanionClientId(context),

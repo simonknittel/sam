@@ -27,7 +27,7 @@ export interface AuthApplicationContext {
 }
 
 const notAvailable = (port: string) => async () => {
-  throw new Error(`The login service has no ${port}`);
+  throw new Error(`The authentication service has no ${port}`);
 };
 
 /**
