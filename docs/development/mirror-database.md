@@ -13,7 +13,7 @@
 The mirror removes sensitive data:
 
 - The dump does not include the data of the `Session`, `VerificationToken`, `EmailConfirmationToken` and `WebPushSubscription` tables. The restore creates these tables empty.
-- Directly after the restore, also after a failed restore, `scripts/anonymize-mirrored-database.sql` sets the OAuth tokens on `Account` to null and anonymizes the email addresses on `User` and in `AuditEvent` payloads.
+- Directly after the restore, also after a failed restore, `scripts/anonymize-mirrored-database.sql` anonymizes the email addresses on `User` and in `AuditEvent` payloads.
 - The script removes the dump in the container, also after a failure.
 
 ## Hypertables

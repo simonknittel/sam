@@ -11,8 +11,7 @@ import { paginateByDatabaseCursor, type PageOptions } from "../pagination.js";
 
 /**
  * Both tables serialize their rows into client components. A full `User` row
- * here would put the email address of each user in a browser payload: the
- * global `omit` covers the OAuth tokens, not the email.
+ * here would put the email address of each user in a browser payload.
  */
 export const CITIZEN_LOG_TABLE_SELECT = {
   id: true,
