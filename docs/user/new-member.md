@@ -4,7 +4,6 @@ The steps until a new person can use SAM: who does what, where, and what happens
 
 **Status: planned.** This is the process with the single sign-on, which is not live yet (issue [#2360](https://github.com/simonknittel/sam/issues/2360)). The steps of Human Resources are the same today. These points are different until then:
 
-- Discord asks for the permission at each login.
 - SAM shows the pages of the steps 5 to 7 itself, with other titles. The page with the Discord ID has the title "Anmeldung erfolgreich".
 - The person accepts the privacy policy with the link in the email, together with the email address.
 - In step 11, the person loads the page again.
@@ -68,7 +67,7 @@ sequenceDiagram
 | 1 | New person | Discord | Make a Discord account and confirm its email address. An account with only a phone number is not sufficient. Also turn on two-factor authentication: some roles and external apps require it. | A Discord account that SAM accepts |
 | 2 | New person | Discord | Join the Discord server of the organization. Everybody can join it. | The person can sign in, but has no access to SAM yet. |
 | 3 | New person | Start page of SAM | Click "Login". | Discord opens. |
-| 4 | New person | Page of Discord | Sign in to Discord if necessary, and click "Autorisieren". SAM gets the profile, the email address and the membership in the Discord server, but not the password. Discord asks only at the first login. | The page "Account anlegen" |
+| 4 | New person | Page of Discord | Sign in to Discord if necessary, and click "Autorisieren". SAM gets the profile, the email address and the membership in the Discord server, but not the password. Discord asks at each login. The person can also change to a different Discord account there. | The page "Account anlegen" |
 | 5 | New person | Page "Account anlegen" | Read the privacy policy and click "Akzeptieren". | SAM makes the user and sends the email. |
 | 6 | New person | Own mailbox | Open the link in the email. It is valid for 24 hours. | The address is confirmed. |
 | 7 | New person | Page "Freigabe erforderlich" | Send the Discord ID on this page and the own Star Citizen handle to HR. The link "Human Resources" shows the contacts. | HR can start. |
