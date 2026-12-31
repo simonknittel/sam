@@ -38,10 +38,11 @@ export const ChannelsProvider = ({
         wsHost: host,
         wsPort: port,
         wssPort: securePort,
-        httpHost: host,
-        httpPort: port,
-        httpsPort: securePort,
         forceTLS: Boolean(securePort),
+        // Soketi supports only WebSockets. By default, the client also tries
+        // the HTTP transports of Pusher when the WebSocket fails. Soketi
+        // answers these requests with 404, and CrowdSec can then ban the user.
+        enabledTransports: ["ws", "wss"],
         userAuthentication: {
           endpoint: "/api/pusher/user-auth",
           transport: "ajax",
