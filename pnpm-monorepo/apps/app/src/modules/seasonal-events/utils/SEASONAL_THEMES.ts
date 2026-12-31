@@ -54,7 +54,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
   },
   [SeasonalEventKey.NewYear]: {
     title: "Neujahr",
-    isEnabled: true,
+    isEnabled: false,
     font: NEW_YEAR_FONT,
     wordings: NEW_YEAR_WORDINGS,
     eve: { title: "Silvester", wordings: NEW_YEARS_EVE_WORDINGS },
