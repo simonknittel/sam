@@ -20,16 +20,20 @@ export type SeasonalDecorationComponent = (
 ) => ReactNode;
 
 interface SeasonalWordingContext {
-  /** For example 2955 */
+  /** For example 2955. On December 31, the year that starts the next day. */
   readonly inGameYear: number;
 }
 
 export type SeasonalWordingFactory =
   GreetingWordingFactory<SeasonalWordingContext>;
 
-export interface SeasonalTheme {
+interface SeasonalDayTexts {
   /** German, for example "Halloween" */
   readonly title: string;
+  readonly wordings: readonly SeasonalWordingFactory[];
+}
+
+export interface SeasonalTheme extends SeasonalDayTexts {
   /**
    * False: no viewer sees the decorations and the hero font. The greeting
    * banner still shows on the greeting days. The date override of the admin
@@ -37,7 +41,11 @@ export interface SeasonalTheme {
    */
   readonly isEnabled: boolean;
   readonly font: SeasonalFont;
-  readonly wordings: readonly SeasonalWordingFactory[];
+  /**
+   * Replaces the title and the wordings on the greeting days before the event
+   * itself (see `getSeasonalDayTexts`)
+   */
+  readonly eve?: SeasonalDayTexts;
   readonly bannerSurfaceClassName: string;
   /**
    * On the greeting days, behind the greeting of the banner and behind the

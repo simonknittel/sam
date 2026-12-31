@@ -309,6 +309,7 @@ describe("findCalendarEntries", () => {
       "seasonal:christmas:2026-12-24",
       "seasonal:christmas:2026-12-25",
       "seasonal:christmas:2026-12-26",
+      "seasonal:new-year:2026-12-31",
       `game_patch:${wipePatch!.id}`,
       "seasonal:new-year:2027-01-01",
     ]);

@@ -6,6 +6,7 @@ import {
   getNextDayWithoutSeasonalEvent,
   getNextSeasonalGreetingStart,
   getNextSeasonalThemeStart,
+  isSeasonalEventDay,
   isSeasonalGreetingDay,
   SEASONAL_EVENT_DEFINITIONS,
   SeasonalEventKey,
@@ -88,16 +89,26 @@ describe("the greeting days", () => {
     ).toBe(false);
   });
 
-  test("New Year greets on January 1 only", () => {
+  test("New Year greets on December 31 and January 1, and the event itself is January 1", () => {
+    expect(
+      isSeasonalGreetingDay(SeasonalEventKey.NewYear, localDate(12, 30)),
+    ).toBe(false);
     expect(
       isSeasonalGreetingDay(SeasonalEventKey.NewYear, localDate(12, 31)),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isSeasonalGreetingDay(SeasonalEventKey.NewYear, localDate(1, 1)),
     ).toBe(true);
     expect(
       isSeasonalGreetingDay(SeasonalEventKey.NewYear, localDate(1, 2)),
     ).toBe(false);
+
+    expect(
+      isSeasonalEventDay(SeasonalEventKey.NewYear, localDate(12, 31)),
+    ).toBe(false);
+    expect(isSeasonalEventDay(SeasonalEventKey.NewYear, localDate(1, 1))).toBe(
+      true,
+    );
   });
 
   test("an event does not greet on the day of another event", () => {
@@ -122,8 +133,11 @@ describe("the next dates", () => {
       getNextSeasonalThemeStart(SeasonalEventKey.Halloween, localDate(10, 2)),
     ).toEqual(localDate(10, 1, DEFAULT_YEAR + 1));
     expect(
-      getNextSeasonalGreetingStart(SeasonalEventKey.NewYear, localDate(9, 26)),
-    ).toEqual(localDate(1, 1, DEFAULT_YEAR + 1));
+      getNextSeasonalGreetingStart(
+        SeasonalEventKey.Halloween,
+        localDate(11, 1),
+      ),
+    ).toEqual(localDate(10, 31, DEFAULT_YEAR + 1));
   });
 
   test("find the first day after a theme that crosses the turn of the year", () => {
@@ -149,12 +163,16 @@ describe("the definitions", () => {
    * banner of an event the app does not decorate for. The walk covers every
    * possible month/day pair, because a range knows months and days only.
    */
-  test("greet only on days their own theme covers", () => {
+  test("greet on each day of the event, and only on days their own theme covers", () => {
     for (const definition of Object.values(SEASONAL_EVENT_DEFINITIONS)) {
       for (let month = 1; month <= 12; month += 1) {
         for (let day = 1; day <= 31; day += 1) {
-          if (!isSeasonalGreetingDay(definition.key, localDate(month, day)))
+          if (!isSeasonalGreetingDay(definition.key, localDate(month, day))) {
+            expect(
+              isSeasonalEventDay(definition.key, localDate(month, day)),
+            ).toBe(false);
             continue;
+          }
 
           expect(getActiveSeasonalEvent(localDate(month, day))).toBe(
             definition.key,

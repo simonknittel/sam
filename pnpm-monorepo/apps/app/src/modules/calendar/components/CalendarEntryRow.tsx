@@ -4,7 +4,7 @@ import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { SmallBadge } from "@/modules/common/components/SmallBadge";
 import { getPatchTitle } from "@/modules/common/utils/getPatchTitle";
-import { SEASONAL_THEMES } from "@/modules/seasonal-events/utils/SEASONAL_THEMES";
+import { getSeasonalDayTexts } from "@/modules/seasonal-events/utils/getSeasonalDayTexts";
 import {
   ProfitDistributionPhaseEnd,
   TaskStatus,
@@ -92,7 +92,7 @@ const getRowContent = (entry: RowEntry): RowContent => {
 
     case CalendarEntryType.Seasonal:
       return {
-        title: SEASONAL_THEMES[entry.event].title,
+        title: getSeasonalDayTexts(entry.event, entry.date).title,
         details: null,
         badge: null,
       };
