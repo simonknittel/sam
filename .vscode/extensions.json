@@ -1,7 +1,6 @@
 {
 	"recommendations": [
 		"bradlc.vscode-tailwindcss",
-		"bruno-api-client.bruno",
 		"clinyong.vscode-css-modules",
 		"dbaeumer.vscode-eslint",
 		"deque-systems.vscode-axe-linter",
