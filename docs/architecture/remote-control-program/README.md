@@ -325,6 +325,8 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
   | `403` | No clearance of the app, no citizen or no `remoteControlProgram;use`, or a banned user of a session. |
   | `409` (session), `503` (access token) | The service has no signing key. For an access token, also while the Remote Control Program is turned off or the keys of the authentication service cannot be read. |
 
+  A proxy in front of SAM can also answer with `403`, for example while it restarts. Thus a runtime ends its connection only after a `403` with the JSON body of SAM. After each other `403`, it tries again.
+
 - Each kind of runtime needs its kind of token: the desktop companion a token from an OAuth grant, and the browser runtime a token from a session.
 - The relay service checks the OAuth grant and the ban of the user at the connection and at each renewal. Thus a revocation stops a connection at the latest when its token expires. A ban also closes the open connections.
 
