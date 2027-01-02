@@ -1,10 +1,10 @@
 /**
- * The app greets for the turn of the year on the same day, thus the day rule
- * lives in the seasonal calendar of the domain package
+ * The greeting goes out on New Year's Day only. The greeting banner of the app
+ * starts one day earlier.
  */
 import {
   getLocalDate,
-  isSeasonalGreetingDay,
+  isSeasonalEventDay,
   ORGANIZATION_TIMEZONE,
   SeasonalEventKey,
 } from "@sam-monorepo/domain";
@@ -22,7 +22,7 @@ export const shouldGreetForNewYear = (
   const timezone = candidate.timezone ?? ORGANIZATION_TIMEZONE;
   const today = getLocalDate(now, timezone);
 
-  if (!isSeasonalGreetingDay(SeasonalEventKey.NewYear, today)) return false;
+  if (!isSeasonalEventDay(SeasonalEventKey.NewYear, today)) return false;
 
   return !hasGreetingInLocalYear(
     candidate.newYearGreetingSentAt,

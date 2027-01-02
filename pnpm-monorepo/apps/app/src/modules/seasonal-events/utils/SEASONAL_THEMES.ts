@@ -16,7 +16,7 @@ import { NewYearTopBarDecoration } from "../components/new-year/TopBarDecoration
 import { NewYearViewportDecoration } from "../components/new-year/ViewportDecoration";
 import { CHRISTMAS_WORDINGS } from "../wordings/christmas";
 import { HALLOWEEN_WORDINGS } from "../wordings/halloween";
-import { NEW_YEAR_WORDINGS } from "../wordings/newYear";
+import { NEW_YEAR_WORDINGS, NEW_YEARS_EVE_WORDINGS } from "../wordings/newYear";
 import { CHRISTMAS_FONT, HALLOWEEN_FONT, NEW_YEAR_FONT } from "./fonts";
 import type { SeasonalTheme } from "./types";
 
@@ -54,9 +54,10 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
   },
   [SeasonalEventKey.NewYear]: {
     title: "Neujahr",
-    isEnabled: true,
+    isEnabled: false,
     font: NEW_YEAR_FONT,
     wordings: NEW_YEAR_WORDINGS,
+    eve: { title: "Silvester", wordings: NEW_YEARS_EVE_WORDINGS },
     bannerSurfaceClassName: "background-new-year",
     hasConfetti: true,
     BannerDecoration: NewYearBannerDecoration,

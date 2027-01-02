@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224" viewBox="0 0 224 224">
+  <defs>
+    <linearGradient id="glass" x1="-30" x2="30" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#04210f" />
+      <stop offset="0.16" stop-color="#14703a" />
+      <stop offset="0.32" stop-color="#1f9a52" />
+      <stop offset="0.55" stop-color="#11602f" />
+      <stop offset="0.85" stop-color="#073a1b" />
+      <stop offset="1" stop-color="#0f5229" />
+    </linearGradient>
+    <linearGradient id="foil" x1="-13" x2="13" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#92400e" />
+      <stop offset="0.22" stop-color="#f59e0b" />
+      <stop offset="0.4" stop-color="#fef3c7" />
+      <stop offset="0.6" stop-color="#fbbf24" />
+      <stop offset="1" stop-color="#a34a0b" />
+    </linearGradient>
+    <linearGradient id="label" x1="-30" x2="30" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#cdb98a" />
+      <stop offset="0.3" stop-color="#fffbeb" />
+      <stop offset="0.65" stop-color="#fdf0c8" />
+      <stop offset="1" stop-color="#b79f6c" />
+    </linearGradient>
+    <linearGradient id="champagne" x1="0" x2="0" y1="-104" y2="-46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde68a" />
+      <stop offset="0.45" stop-color="#fbbf24" />
+      <stop offset="1" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="cork" x1="-9" x2="9" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a16b3c" />
+      <stop offset="0.45" stop-color="#e3b98a" />
+      <stop offset="1" stop-color="#8a5529" />
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#fef3c7" stop-opacity="0.75" />
+      <stop offset="0.4" stop-color="#fbbf24" stop-opacity="0.28" />
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0" />
+    </radialGradient>
+    <path id="spark" d="M0-12Q1.2-1.2 12 0Q1.2 1.2 0 12Q-1.2 1.2-12 0Q-1.2-1.2 0-12Z" />
+
+    <g id="flute">
+      <ellipse cy="-2" rx="16" ry="4.4" fill="#fffbeb" fill-opacity="0.3" stroke="#fffbeb" stroke-opacity="0.9" stroke-width="1.8" />
+      <path d="M-1.8-46-1.4-10Q-2-5-7-3.4H7Q2-5 1.4-10L1.8-46Z" fill="#fffbeb" fill-opacity="0.85" />
+      <path d="M-15.6-120C-18-84-15-60-2.4-45H2.4C15-60 18-84 15.6-120Z" fill="#fffbeb" fill-opacity="0.16" />
+      <path d="M-15.6-103C-16-78-12-60-1.6-49.5H1.6C12-60 16-78 15.6-103Z" fill="url(#champagne)" />
+      <ellipse cy="-103" rx="15.6" ry="3.8" fill="#fffbeb" />
+      <ellipse cy="-102.2" rx="12" ry="2.2" fill="#fde68a" />
+      <g fill="#fffbeb">
+        <circle cx="-7" cy="-93" r="1.7" />
+        <circle cx="4" cy="-95" r="2.1" />
+        <circle cx="8.6" cy="-87" r="1.5" />
+        <circle cx="-2" cy="-84" r="1.9" />
+        <circle cx="5" cy="-77" r="1.6" />
+        <circle cx="-5" cy="-73" r="1.4" />
+        <circle cx="1" cy="-66" r="1.6" />
+        <circle cx="0" cy="-57" r="1.2" />
+      </g>
+      <path d="M-11.4-114C-12.6-90-11-72-6-61" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-linecap="round" stroke-width="2.6" />
+      <path d="M-15.6-120C-18-84-15-60-2.4-45H2.4C15-60 18-84 15.6-120" fill="none" stroke="#fffbeb" stroke-opacity="0.9" stroke-width="1.8" />
+      <ellipse cy="-120" rx="15.6" ry="3.8" fill="none" stroke="#fffbeb" stroke-width="1.8" />
+    </g>
+  </defs>
+
+  <!-- Bottle -->
+  <g transform="translate(48 214) rotate(-7)">
+    <path d="M-30-5V-80C-30-103-11.5-110-10.5-132V-158H10.5V-132C11.5-110 30-103 30-80V-5Q30 0 25 0H-25Q-30 0-30-5Z" fill="url(#glass)" />
+    <path d="M-30-14V-5Q-30 0-25 0H25Q30 0 30-5V-14Q0-6-30-14Z" fill="#021508" fill-opacity="0.55" />
+    <path d="M-22.5-19V-80C-22-96-9-104-6.5-122" fill="none" stroke="#bbf7d0" stroke-opacity="0.7" stroke-linecap="round" stroke-width="3.4" />
+    <path d="M25.6-10V-80C25-92 19-98 14-106" fill="none" stroke="#86efac" stroke-opacity="0.35" stroke-linecap="round" stroke-width="2" />
+
+    <!-- Label -->
+    <path d="M-30-69Q0-61 30-69V-24Q0-16-30-24Z" fill="url(#label)" />
+    <path d="M-30-65.4Q0-57.4 30-65.4M-30-27.6Q0-19.6 30-27.6" fill="none" stroke="#b45309" stroke-width="1.8" />
+    <use href="#spark" transform="translate(-1 -47) scale(0.95)" fill="#b45309" />
+    <path d="M-14-32.4Q0-29.4 14-32.4" fill="none" stroke="#78350f" stroke-opacity="0.7" stroke-linecap="round" stroke-width="2.2" />
+
+    <!-- Foil -->
+    <path d="M-10.5-158H10.5V-132C10.9-124 13.6-118 16.8-113L10-110 5-114 0-109-5-114-10-110-16.8-113C-13.6-118-10.9-124-10.5-132Z" fill="url(#foil)" />
+    <path d="M-4-128-7-115M3-130 6-116M-1-124V-113" fill="none" stroke="#92400e" stroke-opacity="0.55" stroke-linecap="round" stroke-width="1.2" />
+    <path d="M-11-137Q0-133.4 11-137V-130Q0-126.4-11-130Z" fill="#b91c1c" />
+    <path d="M-11-137Q0-133.4 11-137M-11-130Q0-126.4 11-130" fill="none" stroke="#fde68a" stroke-width="1.2" />
+    <rect x="-12.6" y="-156" width="25.2" height="7.4" rx="3" fill="url(#foil)" stroke="#92400e" stroke-opacity="0.6" stroke-width="0.9" />
+
+    <!-- Foam -->
+    <g fill="#fffbeb">
+      <circle cx="-7" cy="-160" r="6.4" />
+      <circle cx="6.6" cy="-160.6" r="6.8" />
+      <circle cx="0" cy="-166" r="7.4" />
+      <circle cx="12" cy="-155" r="4.4" />
+      <path d="M9-157Q17-154 15.4-142 14.8-137.6 12.6-141 12-149 7-151Z" />
+    </g>
+    <g fill="#fcd34d" fill-opacity="0.55">
+      <circle cx="-4" cy="-160" r="2.2" />
+      <circle cx="5" cy="-163" r="2.6" />
+      <circle cx="10" cy="-156" r="1.7" />
+    </g>
+  </g>
+
+  <!-- Spray and cork -->
+  <g fill="none" stroke="#fde68a" stroke-linecap="round" stroke-width="2.6">
+    <path d="M34 38Q38 28 48 22" />
+    <path d="M42 44Q52 36 64 36" />
+    <path d="M22 40Q18 34 11 32" />
+  </g>
+  <g fill="#fffbeb">
+    <circle cx="55" cy="18" r="2.4" />
+    <circle cx="72" cy="37" r="2.6" />
+    <circle cx="61" cy="28" r="1.7" />
+    <circle cx="5" cy="31" r="2" />
+    <circle cx="66" cy="50" r="2" />
+  </g>
+  <g transform="translate(22 14) rotate(-24)">
+    <path d="M-8-2H8L6.4 12Q0 14.4-6.4 12Z" fill="url(#cork)" />
+    <path d="M-10.4-2.4Q-10.4-11 0-11 10.4-11 10.4-2.4 10.4 0 7 0H-7Q-10.4 0-10.4-2.4Z" fill="url(#foil)" />
+    <path d="M-3 4 -2 9M3 3 2.4 8" stroke="#7c4a21" stroke-linecap="round" stroke-width="1.4" />
+  </g>
+
+  <!-- Glasses -->
+  <circle cx="151" cy="86" r="42" fill="url(#glow)" />
+  <use href="#flute" transform="translate(113 213) rotate(9.5) scale(1.08)" />
+  <use href="#flute" transform="translate(189 213) rotate(-9.5) scale(1.08)" />
+
+  <!-- Clink -->
+  <use href="#spark" transform="translate(151 66) scale(1.45)" fill="#fef3c7" />
+  <g fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-width="2.8">
+    <path d="M131 54 125 45M171 54 177 45M151 42V32" />
+  </g>
+  <use href="#spark" transform="translate(204 58) scale(0.65)" fill="#fbbf24" />
+  <use href="#spark" transform="translate(98 66) scale(0.55)" fill="#fbbf24" />
+</svg>

@@ -42,6 +42,7 @@ test("the Christmas theme dresses the app during its range only, New Year starts
     "data-seasonal-event",
     "new-year",
   );
+  await expect(banner).toBeVisible();
 });
 
 test("the login page wears the theme of the day", async ({

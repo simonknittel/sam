@@ -445,6 +445,7 @@ export {
   getNextDayWithoutSeasonalEvent,
   getNextSeasonalGreetingStart,
   getNextSeasonalThemeStart,
+  isSeasonalEventDay,
   isSeasonalGreetingDay,
 } from "./seasonal/seasonalCalendar.js";
 export {

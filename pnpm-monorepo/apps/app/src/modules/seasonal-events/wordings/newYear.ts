@@ -89,3 +89,39 @@ export const NEW_YEAR_WORDINGS: readonly SeasonalWordingFactory[] = [
     body: `Wir sehen uns im Verse. Willkommen in ${inGameYear}.`,
   }),
 ];
+
+/** For December 31. The in-game year is the year that starts the next day. */
+export const NEW_YEARS_EVE_WORDINGS: readonly SeasonalWordingFactory[] = [
+  ({ inGameYear }) => ({
+    title: `Guten Rutsch ins Jahr ${inGameYear}!`,
+    body: "Schön, dass du dieses Jahr mit uns geflogen bist.",
+  }),
+  ({ inGameYear }) => ({
+    title: "Guten Rutsch, Citizen!",
+    body: `Feier schön und komm gut in ${inGameYear} an.`,
+  }),
+  ({ inGameYear }) => ({
+    title: "Der letzte Sprung des Jahres",
+    body: `Das Ziel heißt ${inGameYear}. Guten Rutsch und eine sanfte Landung!`,
+  }),
+  ({ inGameYear }) => ({
+    title: "Der Countdown läuft",
+    body: `Bald beginnt ${inGameYear}. Die ganze Org wünscht dir einen guten Rutsch.`,
+  }),
+  ({ inGameYear }) => ({
+    title: "Letzte Schicht des Jahres",
+    body: `Die Fracht kann bis morgen warten. Guten Rutsch ins Jahr ${inGameYear}!`,
+  }),
+  ({ inGameYear }) => ({
+    title: "Ein Glas auf das alte Jahr",
+    body: `Danke für die vielen gemeinsamen Flüge. Guten Rutsch ins Jahr ${inGameYear}!`,
+  }),
+  ({ inGameYear }) => ({
+    title: `Kurs auf ${inGameYear}`,
+    body: "Die Triebwerke sind warm, die Crew ist an Bord. Wir wünschen dir einen guten Rutsch.",
+  }),
+  ({ inGameYear }) => ({
+    title: "Heute darf es knallen",
+    body: `Aber bitte nur am Himmel und nicht im Hangar. Guten Rutsch ins Jahr ${inGameYear}!`,
+  }),
+];

@@ -1,8 +1,8 @@
 /**
  * The calendar of the seasonal events. The app decorates its shell during
- * the theme range of an event and shows a greeting on the greeting days,
- * and the New Year greeting of the Lambda uses the same rule, thus the
- * ranges live here and cannot drift.
+ * the theme range of an event, and shows a greeting and a calendar entry on
+ * the greeting days. The New Year greeting of the Lambda uses the days of the
+ * event itself.
  *
  * Everything here is pure: the functions receive the local date of the
  * viewer and never read the clock.
@@ -41,6 +41,8 @@ export interface SeasonalEventDefinition {
   readonly themeRange: SeasonalDateRange;
   /** The days the app shows the greeting banner of the event */
   readonly greetingRange: SeasonalDateRange;
+  /** The days of the event itself. The greeting can start on an earlier day. */
+  readonly eventRange: SeasonalDateRange;
 }
 
 const JANUARY = 1;
@@ -48,9 +50,9 @@ const OCTOBER = 10;
 const DECEMBER = 12;
 
 /**
- * The greeting range of an event is inside its theme range, and two theme
- * ranges never overlap. Unit tests assert both, so the app never has to rank
- * two active events.
+ * The event range is inside the greeting range, the greeting range is inside
+ * the theme range, and two theme ranges never overlap. Unit tests assert this,
+ * so the app never has to rank two active events.
  */
 export const SEASONAL_EVENT_DEFINITIONS: Record<
   SeasonalEventKey,
@@ -66,6 +68,10 @@ export const SEASONAL_EVENT_DEFINITIONS: Record<
       start: { month: OCTOBER, day: 31 },
       end: { month: OCTOBER, day: 31 },
     },
+    eventRange: {
+      start: { month: OCTOBER, day: 31 },
+      end: { month: OCTOBER, day: 31 },
+    },
   },
   [SeasonalEventKey.Christmas]: {
     key: SeasonalEventKey.Christmas,
@@ -77,6 +83,10 @@ export const SEASONAL_EVENT_DEFINITIONS: Record<
       start: { month: DECEMBER, day: 24 },
       end: { month: DECEMBER, day: 26 },
     },
+    eventRange: {
+      start: { month: DECEMBER, day: 24 },
+      end: { month: DECEMBER, day: 26 },
+    },
   },
   [SeasonalEventKey.NewYear]: {
     key: SeasonalEventKey.NewYear,
@@ -85,6 +95,10 @@ export const SEASONAL_EVENT_DEFINITIONS: Record<
       end: { month: JANUARY, day: 1 },
     },
     greetingRange: {
+      start: { month: DECEMBER, day: 31 },
+      end: { month: JANUARY, day: 1 },
+    },
+    eventRange: {
       start: { month: JANUARY, day: 1 },
       end: { month: JANUARY, day: 1 },
     },
@@ -126,6 +140,12 @@ export const isSeasonalGreetingDay = (
   localDate: LocalDate,
 ): boolean =>
   isInRange(SEASONAL_EVENT_DEFINITIONS[event].greetingRange, localDate);
+
+export const isSeasonalEventDay = (
+  event: SeasonalEventKey,
+  localDate: LocalDate,
+): boolean =>
+  isInRange(SEASONAL_EVENT_DEFINITIONS[event].eventRange, localDate);
 
 /**
  * The next date with the month and day, `from` included. No range starts on
