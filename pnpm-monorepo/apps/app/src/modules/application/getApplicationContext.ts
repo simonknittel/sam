@@ -112,8 +112,8 @@ const createApplicationContext = (): ApplicationContext => ({
   // Only the index job writes the search index
   searchIndex: null,
   urls: getApplicationUrls(),
-  // The embed tokens, the access tokens, the connection tokens of the Remote
-  // Control Program and the requests to the relay service use the same key
+  // The embed tokens, the connection tokens of the Remote Control Program and
+  // the requests to the relay service use the same key
   signingKey: getEmbedSigningKey,
   clientMetadata: null,
   isRemoteControlProgramTurnedOff,

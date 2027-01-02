@@ -56,8 +56,7 @@ sequenceDiagram
   redirect URI `http://127.0.0.1/callback` and the random port of the program
   (RFC 8252 section 7.3). The build of the program sets the addresses of SAM, of
   the authentication service and of the API service. Thus a new address needs a new
-  version of the program. The versions 0.6.0 and older sign in through the app,
-  which has an OAuth login only for them (`apps/app/src/modules/oauth`).
+  version of the program.
 
 All clients are public clients (`none`) with the authorization code grant, PKCE
 (`S256`) and refresh tokens.

@@ -2,11 +2,11 @@ import type {
   revokeOwnDesktopCompanionSignInInputSchema,
   RevokeOwnDesktopCompanionSignInOutput,
 } from "@sam-monorepo/api-contract";
+import { DESKTOP_COMPANION_CLIENT_ID } from "@sam-monorepo/domain";
 import type * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { NotFoundError } from "../../errors.js";
-import { getDesktopCompanionClientIds } from "../../oauth/desktopCompanionClient.js";
 import { revokeGrant } from "../../oauth/revokeGrant.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
@@ -38,7 +38,7 @@ export const revokeOwnDesktopCompanionSignIn = (
       where: {
         id: input.grant_id,
         userId: actor.userId,
-        clientId: { in: getDesktopCompanionClientIds(context) },
+        clientId: DESKTOP_COMPANION_CLIENT_ID,
       },
       select: { id: true, clientId: true, revokedAt: true },
     });

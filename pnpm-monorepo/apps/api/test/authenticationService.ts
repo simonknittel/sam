@@ -1,10 +1,8 @@
-import {
-  issueAccessToken,
-  type ApplicationContext,
-} from "@sam-monorepo/application";
+import type { ApplicationContext } from "@sam-monorepo/application";
 import { prisma } from "@sam-monorepo/database";
 import { OAuthProviderRecordKind } from "@sam-monorepo/database/client";
 import { createPublicKey } from "node:crypto";
+import { signTestAccessToken } from "../../../packages/application/test/accessToken.js";
 import { createTestSigningKey } from "../../../packages/application/test/signingKey.js";
 import { API_URLS } from "./apiHarness.js";
 
@@ -50,15 +48,8 @@ export const createAuthenticationService = async () => {
 
       return {
         grantId: grant.id,
-        issueAccessToken: ({ issuedAt = new Date() }: TokenOptions = {}) =>
-          issueAccessToken(
-            {
-              signingKey: async () => signingKey,
-              urls: API_URLS,
-              now: () => issuedAt,
-            },
-            grant,
-          ),
+        issueAccessToken: ({ issuedAt }: TokenOptions = {}) =>
+          signTestAccessToken({ signingKey, urls: API_URLS, grant, issuedAt }),
       };
     },
   };

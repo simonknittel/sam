@@ -96,7 +96,7 @@ A program reads the IP rule from `ip-address-rule.json` of the [export of the sh
 
 ## `connection-token-answers/`
 
-`cases.json` contains `cases`: answers with the status 200 of the route of the connection tokens (`POST /api/remote-control-program/connection-token`, see [Connection and tokens](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#connection-and-tokens)). Each case has `description` and `answer`. Each answer has these fields and no other field:
+`cases.json` contains `cases`: answers with the status 200 of the routes of the connection tokens (see [Connection and tokens](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#connection-and-tokens)). Each case has `description` and `answer`. Each answer has these fields and no other field:
 
 - `token`: the connection token for the `hello` and the `token_renewal`. The runtime sends it without a change. The tokens of the cases have no valid signature.
 - `relay_url`: the WebSocket URL of the relay service (`ws` or `wss`, at most 2,048 characters), or null when the app has no relay service.

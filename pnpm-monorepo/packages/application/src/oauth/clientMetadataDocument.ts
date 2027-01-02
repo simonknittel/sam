@@ -1,7 +1,7 @@
 import * as z from "zod";
-import { MAX_URL_LENGTH } from "./constants.js";
 
-/** Limits of the arrays of a document, against large documents */
+/** Limits against large documents. Real URLs are much shorter. */
+const MAX_URL_LENGTH = 2048;
 const MAX_REDIRECT_URIS = 10;
 const MAX_AUTH_METHODS = 10;
 

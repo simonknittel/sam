@@ -13,28 +13,18 @@ export interface PurgeExpiredOAuthRecordsOutput {
 }
 
 /**
- * A used code stays with its grant, and a used refresh token stays until its
- * expiry, thus their reuse still revokes the grant. A grant goes when it has no
- * refresh token and no unexpired code: an abandoned or failed authorization, a
- * revoked grant, or a grant whose tokens all expired. A grant that did
- * something stays, because the system log shows its client.
+ * A used code and a used refresh token stay until their expiry, thus their
+ * reuse still revokes the grant. A grant goes when it has no record: an
+ * abandoned or failed authorization, a revoked grant, or a grant whose tokens
+ * all expired. A grant that did something stays, because the system log shows
+ * its client.
  */
 export const purgeExpiredOAuthRecords = (
   context: ApplicationContext,
 ): Promise<PurgeExpiredOAuthRecordsOutput> =>
   withSpan(context, "purgeExpiredOAuthRecords", async () => {
     const now = context.now();
-    const { count: authorizationCodeCount } =
-      await context.prisma.oAuthAuthorizationCode.deleteMany({
-        where: { usedAt: null, expiresAt: { lt: now } },
-      });
-
-    const { count: refreshTokenCount } =
-      await context.prisma.oAuthRefreshToken.deleteMany({
-        where: { expiresAt: { lt: now } },
-      });
-
-    const { count: providerRecordCount } =
+    const { count: recordCount } =
       await context.prisma.oAuthProviderRecord.deleteMany({
         where: { expiresAt: { lt: now } },
       });
@@ -48,20 +38,14 @@ export const purgeExpiredOAuthRecords = (
     const { count: grantCount } = await context.prisma.oAuthGrant.deleteMany({
       where: {
         createdAt: { lt: grantCutoff },
-        refreshTokens: { none: {} },
-        authorizationCodes: { none: { expiresAt: { gte: now } } },
         providerRecords: { none: {} },
         auditEvents: { none: {} },
       },
     });
 
-    const counts = {
-      recordCount:
-        authorizationCodeCount + refreshTokenCount + providerRecordCount,
-      grantCount,
-    };
+    const counts = { recordCount, grantCount };
 
-    if (Object.values(counts).some((count) => count > 0))
+    if (recordCount > 0 || grantCount > 0)
       await context.audit.create([
         {
           type: AuditEventType.OAUTH_RECORDS_PURGED_V2,

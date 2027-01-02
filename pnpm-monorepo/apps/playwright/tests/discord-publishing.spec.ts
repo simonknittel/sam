@@ -563,9 +563,9 @@ test("the owner switches the publishing of a restricted template on, picks a cha
 
   await page.reload();
   await waitForAppShellHydration(page);
-  await expect(page.getByLabel("Kanal", { exact: true })).toHaveValue(
-    MOCK_STAGE_CHANNEL.id,
-  );
+  await expect(
+    page.getByLabel("Kanal", { exact: true }).filter({ visible: true }),
+  ).toHaveValue(MOCK_STAGE_CHANNEL.id);
 
   await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
   await discordSection.getByRole("button", { name: "Speichern" }).click();

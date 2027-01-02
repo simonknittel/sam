@@ -1,11 +1,16 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType, RuntimeKind } from "@sam-monorepo/domain";
-import { createLocalJWKSet } from "jose";
-import { createHash, randomBytes } from "node:crypto";
-import { beforeEach, expect, test } from "vitest";
+import { OAuthProviderRecordKind } from "@sam-monorepo/database/client";
 import {
-  createTestActor,
+  AuditEventType,
+  DESKTOP_COMPANION_CLIENT_ID,
+  RuntimeKind,
+} from "@sam-monorepo/domain";
+import { createLocalJWKSet } from "jose";
+import { beforeEach, expect, test } from "vitest";
+import { signTestAccessToken } from "../../../test/accessToken.js";
+import {
   createTestApplicationContext,
+  TEST_NOW,
 } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
 import { createTestRelayService } from "../../../test/relayService.js";
@@ -14,15 +19,7 @@ import { createTestSigningKey } from "../../../test/signingKey.js";
 import type { Actor } from "../../actor.js";
 import { SIGNING_KEY_ALGORITHM, type SigningKey } from "../../context.js";
 import { ForbiddenError, NotFoundError } from "../../errors.js";
-import { createAppLoginContext } from "../../oauth/appLogin.js";
-import { createGrantWithAuthorizationCode } from "../../oauth/createGrantWithAuthorizationCode.js";
-import { getDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
-import { redeemAuthorizationCode } from "../../oauth/redeemAuthorizationCode.js";
-import {
-  AuthorizationClientErrorReason,
-  AuthorizationRequestValidationKind,
-  validateAuthorizationRequest,
-} from "../../oauth/validateAuthorizationRequest.js";
+import { InvalidTokenError } from "../../oauth/errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { authenticateRuntimeConnection } from "../runtimes/authenticateRuntimeConnection.js";
 import { claimRuntimePresence } from "../runtimes/claimRuntimePresence.js";
@@ -39,18 +36,9 @@ const RUNTIME_ID = "0b6f1d3e-2a4c-4e8f-9a1b-3c5d7e9f1a2b";
 
 const BROWSER_RUNTIME_ID = "7c1e5a90-3b2d-4f6e-8a7b-9c0d1e2f3a4b";
 
-/** The program listens on a random port of the loopback interface */
-const REDIRECT_URI = "http://127.0.0.1:53682/callback";
-
-const REMOTE_CONTROL_PROGRAM_RESOURCE =
-  "https://sam.example.com/api/remote-control-program";
-
 const OWNER_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
 const MCP_CLIENT_ID = "https://client.example.com/oauth/metadata.json";
-
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
 let signingKey: SigningKey;
 
@@ -59,107 +47,72 @@ beforeEach(async () => {
   signingKey = await createTestSigningKey();
 });
 
-/** The app: it signs the tokens */
-const createAppContext = () => {
-  const { context, auditEvents } = createTestApplicationContext({
+const getKeySet = () =>
+  createLocalJWKSet({
+    keys: [
+      {
+        ...signingKey.publicJwk,
+        kid: signingKey.keyId,
+        alg: SIGNING_KEY_ALGORITHM,
+      },
+    ],
+  });
+
+/**
+ * The API service: it signs the connection tokens. In this test, one key signs
+ * all tokens.
+ */
+const createApiContext = () =>
+  createTestApplicationContext({
     signingKey: async () => signingKey,
+    accessTokenVerificationKey: getKeySet(),
     relay: createTestRelayService().relay,
   });
 
-  return { context: createAppLoginContext(context), auditEvents };
-};
-
 /** The relay service: no signing key, the key set of the app */
 const createRelayContext = () =>
-  createTestApplicationContext({
-    connectionTokenVerificationKey: createLocalJWKSet({
-      keys: [
-        {
-          ...signingKey.publicJwk,
-          kid: signingKey.keyId,
-          alg: SIGNING_KEY_ALGORITHM,
-        },
-      ],
-    }),
-  }).context;
+  createTestApplicationContext({ connectionTokenVerificationKey: getKeySet() })
+    .context;
 
-const createOwner = (permissionStrings = OWNER_PERMISSIONS) =>
-  createCitizenActor("owner", permissionStrings);
+const createOwner = () => createCitizenActor("owner", OWNER_PERMISSIONS);
 
-const createPkcePair = () => {
-  const verifier = randomBytes(32).toString("base64url");
-
-  return {
-    verifier,
-    challenge: createHash("sha256").update(verifier).digest("base64url"),
-  };
-};
-
-const createAuthorizationParameters = (
-  clientId: string,
-  redirectUri: string,
-  codeChallenge: string,
-) => ({
-  response_type: "code",
-  client_id: clientId,
-  redirect_uri: redirectUri,
-  code_challenge: codeChallenge,
-  code_challenge_method: "S256",
-  state: "state",
-  scope: "remote_control_program",
-  resource: REMOTE_CONTROL_PROGRAM_RESOURCE,
-});
-
-/** The login of the program up to the token response, like the program does it */
-const signInDesktopCompanion = async (actor: Actor) => {
-  const { context } = createAppContext();
-  const clientId = getDesktopCompanionClientId(context);
-  const pkce = createPkcePair();
-
-  const validation = validateAuthorizationRequest(
-    context,
-    createAuthorizationParameters(clientId, REDIRECT_URI, pkce.challenge),
-  );
-  if (validation.kind !== AuthorizationRequestValidationKind.Valid)
-    throw new Error(`The request is not valid: ${validation.kind}`);
-
-  const { code } = await createGrantWithAuthorizationCode(context, actor, {
-    ...validation,
-    userAgent: USER_AGENT,
+/** The grant, the refresh token and an access token of a login of the program */
+const signInDesktopCompanion = async ({ userId }: Actor, subject = userId) => {
+  const { urls } = createApiContext().context;
+  const grant = await prisma.oAuthGrant.create({
+    data: {
+      userId,
+      clientId: DESKTOP_COMPANION_CLIENT_ID,
+      clientName: "SAM Desktop Companion",
+      redirectHost: "127.0.0.1",
+      scope: "remote_control_program",
+      resource: urls.remoteControlProgramResourceUrl.href,
+    },
+  });
+  await prisma.oAuthProviderRecord.create({
+    data: {
+      idHash: grant.id,
+      kind: OAuthProviderRecordKind.RefreshToken,
+      payload: {},
+      grantId: grant.id,
+      expiresAt: new Date("2100-01-01T00:00:00.000Z"),
+    },
   });
 
   return {
-    tokens: await redeemAuthorizationCode(context, {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: REDIRECT_URI,
-      client_id: clientId,
-      code_verifier: pkce.verifier,
-      resource: REMOTE_CONTROL_PROGRAM_RESOURCE,
+    accessToken: await signTestAccessToken({
+      signingKey,
+      urls,
+      grant: { ...grant, userId: subject },
+      issuedAt: TEST_NOW,
     }),
   };
 };
-
-test("the OAuth login of the app knows only the desktop companion", () => {
-  expect(
-    validateAuthorizationRequest(
-      createAppContext().context,
-      createAuthorizationParameters(
-        MCP_CLIENT_ID,
-        REDIRECT_URI,
-        createPkcePair().challenge,
-      ),
-    ),
-  ).toEqual({
-    kind: AuthorizationRequestValidationKind.ClientError,
-    reason: AuthorizationClientErrorReason.InvalidClientId,
-  });
-});
 
 test("a connection token works only for the runtime kind of its source", async () => {
   const owner = await createOwner();
-  const { context } = createAppContext();
-  const { tokens } = await signInDesktopCompanion(owner);
+  const { context } = createApiContext();
+  const { accessToken } = await signInDesktopCompanion(owner);
   const authenticate = (token: string, runtimeKind: RuntimeKind) =>
     authenticateRuntimeConnection(createRelayContext(), {
       token,
@@ -174,7 +127,7 @@ test("a connection token works only for the runtime kind of its source", async (
   const { token: desktopCompanionToken } =
     await issueDesktopCompanionConnectionToken(
       context,
-      await authenticateDesktopCompanion(context, tokens.access_token),
+      await authenticateDesktopCompanion(context, accessToken),
       { runtime_id: RUNTIME_ID },
     );
   await expect(
@@ -197,6 +150,22 @@ test("a connection token works only for the runtime kind of its source", async (
   await expect(
     authenticate(sessionToken, RuntimeKind.desktop_companion),
   ).rejects.toThrow(refusal);
+});
+
+test("a sign-in works with the id of the user and with the id of the citizen, and not with a different one", async () => {
+  const owner = await createOwner();
+  const { context } = createApiContext();
+  const authenticate = async (subject: string) =>
+    authenticateDesktopCompanion(
+      context,
+      (await signInDesktopCompanion(owner, subject)).accessToken,
+    );
+
+  for (const subject of [owner.userId, owner.citizen!.id])
+    await expect(authenticate(subject)).resolves.toBeDefined();
+  await expect(authenticate("different")).rejects.toBeInstanceOf(
+    InvalidTokenError,
+  );
 });
 
 /** The handshake of the relay service up to the claim of the presence */
@@ -222,10 +191,10 @@ const connectRuntime = async (
 
 test("a sign-in is online while a desktop companion with a token of its grant is online", async () => {
   const owner = await createOwner();
-  const { context } = createAppContext();
+  const { context } = createApiContext();
   const authenticate = async (actor: Actor) => {
-    const { tokens } = await signInDesktopCompanion(actor);
-    return authenticateDesktopCompanion(context, tokens.access_token);
+    const { accessToken } = await signInDesktopCompanion(actor);
+    return authenticateDesktopCompanion(context, accessToken);
   };
   const principal = await authenticate(owner);
   const otherPrincipal = await authenticate(owner);
@@ -273,7 +242,7 @@ test("a sign-in is online while a desktop companion with a token of its grant is
 test("the sign-out revokes only an own grant of the desktop companion, and a second sign-out changes nothing", async () => {
   const owner = await createOwner();
   const otherUser = await createCitizenActor("otherUser", OWNER_PERMISSIONS);
-  const { context, auditEvents } = createAppContext();
+  const { context, auditEvents } = createApiContext();
   await signInDesktopCompanion(owner);
   const {
     signIns: [signIn],
@@ -309,19 +278,4 @@ test("the sign-out revokes only an own grant of the desktop companion, and a sec
   expect(auditEvents.map((event) => event.type)).toEqual([
     AuditEventType.OAUTH_GRANT_REVOKED,
   ]);
-});
-
-test("an admin in admin mode cannot consent to the desktop companion without remoteControlProgram;use", async () => {
-  const member = await createOwner(["login;manage"]);
-  const admin = createTestActor({
-    userId: member.userId,
-    citizen: member.citizen,
-    permissionStrings: ["login;manage"],
-    adminMode: true,
-  });
-
-  await expect(signInDesktopCompanion(admin)).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
-  );
-  expect(await prisma.oAuthGrant.count()).toBe(0);
 });

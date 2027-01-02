@@ -18,7 +18,7 @@ export const revokeOwnGrant = (
 ): Promise<void> =>
   withSpan(context, "revokeOwnGrant", async () => {
     const grant = await context.prisma.oAuthGrant.findFirst({
-      where: { id: input.grant_id, ...getOwnMcpGrantWhere(context, actor) },
+      where: { id: input.grant_id, ...getOwnMcpGrantWhere(actor) },
       select: { id: true, clientId: true },
     });
     if (!grant) throw new NotFoundError("The grant does not exist");

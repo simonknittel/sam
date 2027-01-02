@@ -3,9 +3,9 @@ import {
   OAuthProviderRecordKind,
   type Prisma,
 } from "@sam-monorepo/database/client";
+import { createHash } from "node:crypto";
 import type { ApplicationContext } from "../context.js";
 import { REFRESH_TOKEN_GRACE_TIME_IN_MILLISECONDS } from "./constants.js";
-import { hashOpaqueToken } from "./secrets.js";
 
 /**
  * The storage of the library of the authentication service (`oidc-provider`).
@@ -30,9 +30,13 @@ export interface ProviderRecord {
   readonly isConsumed: boolean;
 }
 
-/** The kind is part of the hash: a code cannot be used as a refresh token */
+/**
+ * The kind is part of the hash: a code cannot be used as a refresh token. The
+ * library makes each secret identifier from random bits, thus a hash without a
+ * salt makes a copy of the database useless for an attacker.
+ */
 const hashKey = ({ kind, identifier }: ProviderRecordKey) =>
-  hashOpaqueToken(`${kind}:${identifier}`);
+  createHash("sha256").update(`${kind}:${identifier}`).digest("hex");
 
 export const saveProviderRecord = async (
   { prisma, now }: ApplicationContext,

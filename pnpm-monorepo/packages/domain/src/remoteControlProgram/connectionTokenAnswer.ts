@@ -8,11 +8,12 @@ const MAXIMUM_RELAY_URL_LENGTH = 2_048;
 const MAXIMUM_CITIZEN_ID_LENGTH = 100;
 
 /**
- * The answer of the route of the connection tokens
- * (`RUNTIME_CONNECTION_TOKEN_PATH`) to the browser runtime and the desktop
- * companion. The shared test data has cases of it
- * (`remote-control-program-fixtures/connection-token-answers/`), thus a
- * change of a field fails a test of SAM and of the desktop companion.
+ * The answer of the routes of the connection tokens: of the app to the browser
+ * runtime (`RUNTIME_CONNECTION_TOKEN_PATH`), and of the API service to the
+ * desktop companion (`REMOTE_CONTROL_PROGRAM_SERVICE_CONNECTION_TOKEN_PATH`).
+ * The shared test data has cases of it
+ * (`remote-control-program-fixtures/connection-token-answers/`), thus a change
+ * of a field fails a test of SAM and of the desktop companion.
  */
 export const connectionTokenAnswerSchema = z.object({
   /** For the `hello` or the `token_renewal`. Never log it. */

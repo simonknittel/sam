@@ -1,4 +1,7 @@
-import { REMOTE_CONTROL_PROGRAM_SCOPE } from "@sam-monorepo/domain";
+import {
+  DESKTOP_COMPANION_CLIENT_ID,
+  REMOTE_CONTROL_PROGRAM_SCOPE,
+} from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { canUseMcp, requireMcpAccess } from "../mcpAccess.js";
@@ -7,9 +10,6 @@ import {
   requireRemoteControlProgramUse,
 } from "../remoteControlProgram/access/remoteControlProgramPermissions.js";
 import { MCP_SCOPE } from "./constants.js";
-import { isDesktopCompanionClientId } from "./desktopCompanionClient.js";
-
-type ResourceContext = Pick<ApplicationContext, "urls">;
 
 /**
  * The protected resources of the authorization server (RFC 8707). Each
@@ -27,17 +27,14 @@ export enum OAuthResource {
   RemoteControlProgram = "remote_control_program",
 }
 
-export const getOAuthResourceOfClient = (
-  context: ResourceContext,
-  clientId: string,
-) =>
-  isDesktopCompanionClientId(context, clientId)
+export const getOAuthResourceOfClient = (clientId: string) =>
+  clientId === DESKTOP_COMPANION_CLIENT_ID
     ? OAuthResource.RemoteControlProgram
     : OAuthResource.Mcp;
 
 /** The audience of the access tokens of the resource */
 export const getOAuthResourceUrl = (
-  { urls }: ResourceContext,
+  { urls }: Pick<ApplicationContext, "urls">,
   resource: OAuthResource,
 ) => {
   switch (resource) {

@@ -88,8 +88,8 @@ export const issueRuntimeConnectionToken = (
  *
  * @throws InvalidTokenError when the access token is not valid, is for a
  * different resource, or its grant is revoked, or the user is banned
- * @throws SigningKeyUnavailableError when the host has no key to verify, or
- * cannot read the key set of the authentication service
+ * @throws SigningKeyUnavailableError when the host cannot read the key set of
+ * the authentication service, or does not know it
  * @throws ForbiddenError without the clearance of the app or
  * `remoteControlProgram;use`
  */

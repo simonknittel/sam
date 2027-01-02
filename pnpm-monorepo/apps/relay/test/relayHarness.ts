@@ -1,7 +1,6 @@
 import {
   authenticateDesktopCompanion,
   createActor,
-  issueAccessToken,
   issueDesktopCompanionConnectionToken,
   issueRuntimeConnectionToken,
   type ApplicationContext,
@@ -17,9 +16,11 @@ import {
   transformPermissionStringToPermissionSet,
 } from "@sam-monorepo/domain";
 import { createRelayClient } from "@sam-monorepo/infrastructure";
+import { createPublicKey } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { signTestAccessToken } from "../../../packages/application/test/accessToken.js";
 import { createTestSigningKey } from "../../../packages/application/test/signingKey.js";
 import { createRelayApplicationContext } from "../src/applicationContext.js";
 import type { FeedEntryDelivery } from "../src/delivery/index.js";
@@ -168,11 +169,15 @@ export const startRelay = async ({
   const port = await server.listen(0);
   const relayUrl = `ws://127.0.0.1:${port}`;
 
-  /** The app: it signs the tokens and calls the internal endpoints */
+  /**
+   * The app and the API service: they sign the connection tokens and call the
+   * internal endpoints. In the tests, one key signs all tokens.
+   */
   const createAppContext = (now = new Date()): ApplicationContext => ({
     ...context,
     now: () => new Date(now),
     signingKey: async () => signingKey,
+    accessTokenVerificationKey: () => createPublicKey(signingKey.privateKey),
     relay: createRelayClient({
       url: relayUrl,
       signingKey: async () => signingKey,
@@ -221,11 +226,15 @@ export const startRelay = async ({
       scope: REMOTE_CONTROL_PROGRAM_SCOPE,
       resource: appContext.urls.remoteControlProgramResourceUrl.href,
     });
-    const accessToken = await issueAccessToken(appContext, {
-      id: grantId,
-      userId: owner.userId,
-      clientId,
-      scope: REMOTE_CONTROL_PROGRAM_SCOPE,
+    const accessToken = await signTestAccessToken({
+      signingKey,
+      urls: appContext.urls,
+      grant: {
+        id: grantId,
+        userId: owner.userId,
+        clientId,
+        scope: REMOTE_CONTROL_PROGRAM_SCOPE,
+      },
     });
 
     return {

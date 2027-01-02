@@ -183,7 +183,7 @@ export const createProvider = ({
       if (route === "token" && client) {
         const { refusal } = await loadOAuthAccess(context, {
           userId,
-          resource: getOAuthResourceOfClient(context, client.clientId),
+          resource: getOAuthResourceOfClient(client.clientId),
         });
         if (refusal) return undefined;
       }
@@ -210,12 +210,12 @@ export const createProvider = ({
         defaultResource: (_ctx, client) =>
           getOAuthResourceUrl(
             context,
-            getOAuthResourceOfClient(context, client.clientId),
+            getOAuthResourceOfClient(client.clientId),
           ).href,
         useGrantedResource: () => true,
         getResourceServerInfo: async (_ctx, requestedResource, client) => {
           // Each client has one resource
-          const resource = getOAuthResourceOfClient(context, client.clientId);
+          const resource = getOAuthResourceOfClient(client.clientId);
           const audience = getOAuthResourceUrl(context, resource).href;
           if (requestedResource !== audience) throw new errors.InvalidTarget();
           if (await isResourceTurnedOff(resource))

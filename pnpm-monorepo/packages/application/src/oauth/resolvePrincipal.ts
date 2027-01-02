@@ -70,9 +70,12 @@ export const resolvePrincipal = (
     if (
       !grant ||
       grant.revokedAt ||
-      grant.userId !== token.userId ||
+      // The next release of the authentication service gives the id of the
+      // citizen, and goes live before the next release of the API service.
+      // Without the second id, each desktop companion would sign out.
+      ![grant.userId, grant.user.citizen?.id].includes(token.userId) ||
       grant.clientId !== token.clientId ||
-      getOAuthResourceOfClient(context, grant.clientId) !== token.oauthResource
+      getOAuthResourceOfClient(grant.clientId) !== token.oauthResource
     )
       throw new InvalidTokenError("The grant of the access token is revoked");
 

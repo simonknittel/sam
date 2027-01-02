@@ -28,7 +28,7 @@ export const listOwnGrants = async (
 ): Promise<OwnGrant[]> => {
   const grants = await context.prisma.oAuthGrant.findMany({
     where: {
-      ...getOwnMcpGrantWhere(context, actor),
+      ...getOwnMcpGrantWhere(actor),
       ...GRANT_WITH_REFRESH_TOKEN_WHERE,
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
